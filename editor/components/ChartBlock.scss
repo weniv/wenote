@@ -1,0 +1,120 @@
+// 그래프 블록 (lib/chartBlock.js가 만든 SVG·범례·자료 표). 편집기 노드 뷰와 위룸 읽기 화면(공개·발표·이력)이 함께 쓴다.
+// 계열 색은 쓰는 곳의 --chart-1…8(밝음·어두움, 위니버시티 _theme.scss)을 쓰고, 없으면 SVG 안의 밝은 색을 쓴다.
+// 글자·축은 글자 색 변수(본문·보조·흐림)를 쓴다 — 계열 색으로 글자를 칠하지 않는다.
+.chart-block {
+  --chart-ink: var(--grayLv4, #47494d);
+  --chart-axis: var(--grayLv3, #8d9299);
+  --chart-grid: var(--grayLv1, #eef0f4);
+  --chart-surface: var(--background, #fff);
+  margin: 0.4em 0;
+  color: var(--surface, #121314);
+
+  .chart-title {
+    margin: 0 0 0.6rem;
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .chart-svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+
+    text {
+      fill: var(--chart-ink);
+      font-size: 12px;
+      font-family: inherit;
+    }
+
+    .chart-total {
+      font-size: 16px;
+      font-weight: 700;
+      fill: var(--surface, #121314);
+    }
+
+    .chart-axis-name {
+      fill: var(--chart-axis);
+    }
+
+    path,
+    rect,
+    circle {
+      transition: opacity 0.12s;
+    }
+
+    path:hover,
+    rect:hover,
+    circle:hover {
+      opacity: 0.8;
+    }
+  }
+
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.6rem;
+    margin: 0.8rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 1.2rem;
+    color: var(--chart-ink);
+
+    li {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin: 0;
+    }
+  }
+
+  .chart-swatch {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 0.2rem;
+  }
+
+  .chart-message {
+    margin: 0;
+    padding: 1.6rem;
+    border: 1px dashed var(--grayLv2, #d9dbe0);
+    border-radius: 1rem;
+    color: var(--grayLv3A11y, #6c7074);
+    font-size: 1.4rem;
+  }
+}
+
+.chart-data {
+  margin: 0.6rem 0 0;
+  font-size: 1.2rem;
+  color: var(--grayLv4, #47494d);
+
+  summary {
+    cursor: pointer;
+    color: var(--grayLv3A11y, #6c7074);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.chart-table {
+  margin-top: 0.6rem;
+  border-collapse: collapse;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--grayLv2, #d9dbe0);
+    text-align: left;
+  }
+
+  th {
+    background: var(--grayLv1, #f3f5fa);
+    font-weight: 600;
+  }
+}

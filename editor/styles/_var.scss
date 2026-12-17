@@ -1,0 +1,78 @@
+@use "sass:map";
+
+// size
+$maxWidth: 119rem;
+$contentWidth: 79rem;
+$minWidth: 32rem;
+
+$headerHeight: 7rem;
+$headerHeightTablet: 5.6rem;
+$borderRadius: 1rem;
+$horizontalRadius: 1.6rem;
+$verticalRadius: 2rem;
+
+$breakPoint: (
+  mobile: 480px,
+  tablet: 768px,
+  pc: 1024px,
+  wide: 1440px,
+);
+
+@mixin grid {
+  > * {
+    min-width: 0;
+    width: 100%;
+  }
+
+  display: grid;
+
+  grid-template-columns: repeat(auto-fill, minmax(min(28rem, 100%), 1fr));
+
+  gap: 4rem 2.5rem;
+
+  @media screen and (max-width: map.get($breakPoint, "tablet")) {
+    grid-template-columns: repeat(auto-fill, minmax(min(28rem, 100%), 1fr));
+    gap: 2.4rem 1.4rem;
+  }
+
+  @media screen and (max-width: map.get($breakPoint, "mobile")) {
+    grid-template-columns: repeat(auto-fill, minmax(100%, 1fr));
+    gap: 2rem;
+  }
+}
+
+@mixin container {
+  max-width: $maxWidth;
+  width: calc(100% - 6rem);
+  margin: 4rem auto 8rem;
+  min-width: 0;
+
+  @media screen and (max-width: map.get($breakPoint, "tablet")) {
+    width: calc(100% - 4rem);
+  }
+  @media screen and (max-width: map.get($breakPoint, "mobile")) {
+    width: calc(100% - 3.2rem);
+    min-width: calc(320px - 3.2rem);
+  }
+}
+
+// 스크롤 목적지 요소(scrollIntoView·usePaginationScroll 대상)가
+// sticky 헤더에 가려지지 않도록 헤더 높이 + 여백만큼 보정
+@mixin scrollAnchor {
+  scroll-margin-top: calc(#{$headerHeight} + 1rem);
+
+  @media screen and (max-width: map.get($breakPoint, "tablet")) {
+    scroll-margin-top: calc(#{$headerHeightTablet} + 1rem);
+  }
+}
+
+@mixin a11y {
+  clip: rect(1px, 1px, 1px, 1px);
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+}

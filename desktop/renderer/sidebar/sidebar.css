@@ -1,0 +1,580 @@
+/* 창 왼쪽 사이드바 (Sidebar.jsx). 맨 위 줄은 탭 줄(tabs.css, 38px)과 높이·배경·아래 선을 맞춘다. */
+:root {
+  --primary: #2e6ff2;
+  --text: #121314;
+  --muted: #6c7074;
+  --line: #d9dbe0;
+  --hover: #e6e9ef;
+  --band: #e9ebf0;
+  --surface: #f6f7f9;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  font-size: 13px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+
+body.is-resizing,
+body.is-resizing * {
+  cursor: col-resize !important;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: -2px;
+}
+
+.sidebar-svg {
+  display: block;
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  border-right: 1px solid var(--line);
+}
+
+/* 좁은 창에서 문서 위에 떴을 때 */
+.sidebar.is-overlay {
+  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.04), 8px 0 24px rgba(0, 0, 0, 0.12);
+}
+
+.sidebar-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 38px;
+  padding: 0 6px 0 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--band);
+}
+
+/* 폴더를 열지 않았을 때는 숨기기 단추만 오른쪽에 */
+.sidebar-head.is-plain {
+  justify-content: flex-end;
+}
+
+.sidebar-workspace {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--text);
+  font-weight: 700;
+  transition: background-color 0.12s;
+}
+
+.sidebar-workspace:hover {
+  background: #dfe2e8;
+}
+
+.sidebar-workspace .sidebar-svg {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+
+.sidebar-workspace-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-head-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 15px;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.sidebar-head-button:hover:not(:disabled) {
+  background: #dfe2e8;
+  color: var(--text);
+}
+
+.sidebar-head-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* 폴더에서 찾기 */
+.sidebar-search {
+  position: relative;
+  flex: none;
+  margin: 10px 10px 6px;
+}
+
+.sidebar-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  display: inline-flex;
+  color: var(--muted);
+  font-size: 13px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.sidebar-search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px 0 27px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+  user-select: text;
+}
+
+.sidebar-search input:focus {
+  border-color: color-mix(in srgb, var(--primary) 60%, #fff);
+  outline: none;
+}
+
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sidebar-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-root {
+  padding: 0 6px 12px;
+}
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px 0 calc(2px + var(--depth, 0) * 14px);
+  border-radius: 6px;
+  color: var(--text);
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.sidebar-item:hover {
+  background: var(--hover);
+}
+
+.sidebar-item.is-current {
+  background: color-mix(in srgb, var(--primary) 12%, #fff);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.sidebar-chevron,
+.sidebar-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sidebar-icon {
+  width: 20px;
+  font-size: 15px;
+}
+
+/* 폴더를 펴고 접을 때 화살표가 돌아간다 */
+.sidebar-chevron .sidebar-svg {
+  transition: transform 0.15s ease;
+}
+
+.sidebar-item[aria-expanded="true"] .sidebar-chevron .sidebar-svg {
+  transform: rotate(90deg);
+}
+
+.sidebar-item.is-current .sidebar-icon {
+  color: inherit;
+}
+
+.sidebar-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-note {
+  padding: 4px 8px 6px 26px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 찾은 결과 */
+.sidebar-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--text);
+  transition: background-color 0.12s;
+}
+
+.sidebar-result:hover {
+  background: var(--hover);
+}
+
+.sidebar-result.is-current {
+  background: color-mix(in srgb, var(--primary) 12%, #fff);
+}
+
+.sidebar-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.sidebar-result-count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.sidebar-result-folder {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-result-line {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #3a3d42;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sidebar-result-line mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, #f5c542 45%, #fff);
+  color: inherit;
+}
+
+/* 폴더를 열지 않았을 때: 단추와 최근 폴더를 세로 가운데보다 조금 위에 모은다 (넘치면 위에서부터 굴린다) */
+.sidebar-scroll.is-welcome {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-welcome-body {
+  margin-block: auto;
+  padding-block: 24px 10vh;
+}
+
+.sidebar-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 20px;
+}
+
+.sidebar-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+.sidebar-action:hover {
+  background: #f0f2f6;
+}
+
+.sidebar-action.is-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.sidebar-action.is-primary:hover {
+  background: #255fd6;
+}
+
+.sidebar-action-text {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-recent {
+  padding: 24px 12px 0;
+}
+
+.sidebar-recent h2 {
+  margin: 0 8px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sidebar-recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-recent button {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  transition: background-color 0.12s;
+}
+
+.sidebar-recent button:hover {
+  background: var(--hover);
+}
+
+.sidebar-recent-name,
+.sidebar-recent-parent {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-recent-name {
+  color: var(--primary);
+}
+
+.sidebar-recent-parent {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* 지금 문서가 작업 폴더 밖에 있을 때 */
+.sidebar-outside {
+  flex: none;
+  padding: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.sidebar-outside button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--primary);
+  font-size: 12px;
+  transition: background-color 0.12s;
+}
+
+.sidebar-outside button:hover {
+  background: var(--hover);
+}
+
+/* GitHub 저장소와 이은 폴더 */
+.sidebar-github {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 6px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sidebar-github-repo {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 작업 폴더 메뉴, 오른쪽 클릭 메뉴 */
+.sidebar-menu {
+  position: fixed;
+  z-index: 10;
+  box-sizing: border-box;
+  min-width: 180px;
+  max-width: calc(100vw - 8px);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.sidebar-menu button {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--text);
+}
+
+.sidebar-menu button:hover {
+  background: var(--hover);
+}
+
+.sidebar-menu button {
+  position: relative;
+}
+
+/* 메뉴 항목 오른쪽의 단축키 (F2·Delete) */
+.sidebar-menu-shortcut {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  color: var(--muted, #8a8f98);
+  font: inherit;
+  font-size: 11px;
+}
+
+.sidebar-menu button:disabled {
+  opacity: 0.45;
+}
+
+/* 끌어 옮길 때 놓을 폴더 */
+.sidebar-item.is-drop-target,
+.sidebar-root.is-drop-target {
+  background: color-mix(in srgb, var(--primary) 16%, #fff);
+  outline: 1px dashed var(--primary);
+  outline-offset: -1px;
+}
+
+.sidebar-menu-label,
+.sidebar-menu-detail {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-menu-detail {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.sidebar-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+
+/* 폭 바꾸기 손잡이: 오른쪽 끝 선 위. 마우스를 올리면 파란 선 */
+.sidebar-resize {
+  position: absolute;
+  top: 0;
+  right: -1px;
+  bottom: 0;
+  z-index: 5;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.sidebar-resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2px;
+  background: transparent;
+  transition: background-color 0.12s;
+}
+
+.sidebar-resize:hover::after,
+body.is-resizing .sidebar-resize::after {
+  background: var(--primary);
+}

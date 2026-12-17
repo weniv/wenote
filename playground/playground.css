@@ -1,0 +1,98 @@
+/* 편집기 스타일의 rem은 1rem = 10px 기준이다 */
+html {
+  font-size: 62.5%;
+}
+
+body {
+  margin: 0;
+  font-size: 1.6rem;
+  background: #f3f5fa;
+}
+
+.playground {
+  min-height: 100vh;
+  background: #f3f5fa;
+}
+
+.playground-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  padding: 1.6rem 2.4rem;
+  border-bottom: 1px solid var(--grayLv2);
+  background: var(--background);
+}
+
+.playground-header h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.playground-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.2rem;
+  font-size: 1.4rem;
+}
+
+.playground-actions label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.playground-actions button {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.6rem;
+  background: var(--background);
+  cursor: pointer;
+}
+
+.playground-actions .same {
+  color: var(--grayLv3A11y);
+}
+
+.playground-actions .changed {
+  color: var(--primary);
+}
+
+.playground-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 36rem);
+  gap: 2.4rem;
+  max-width: 140rem;
+  margin: 0 auto;
+  padding: 2.4rem;
+}
+
+.playground-output h2 {
+  margin: 0 0 0.8rem;
+  font-size: 1.4rem;
+}
+
+.playground-output textarea {
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(100vh - 16rem);
+  padding: 1.2rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.8rem;
+  font-family: var(--code);
+  font-size: 1.3rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+@media (max-width: 1000px) {
+  .playground-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .playground-output textarea {
+    height: 32rem;
+  }
+}

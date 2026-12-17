@@ -1,0 +1,31 @@
+/*
+ * wenote 기본 테마 변수 (밝은 화면). 편집기와 미리보기를 감싼 요소에 class="wenote-theme"을 붙이면 적용된다.
+ * 편집기 스타일은 이 변수들을 읽으므로, 프로젝트 사이트에 같은 이름의 변수가 있으면 이 클래스 없이 그대로 쓸 수 있다.
+ * 편집기 스타일의 rem은 1rem = 10px(html { font-size: 62.5% }) 기준이다. README의 "글자 크기 기준"을 볼 것.
+ */
+.wenote-theme {
+  --primary: #2e6ff2;
+  --background: #ffffff;
+  --btnSurface: #ffffff;
+  --surface: #121314;
+  --grayLv1: #f3f5fa;
+  --grayLv2: #d9dbe0;
+  --grayLv3: #8d9299;
+  --grayLv4: #47494d;
+  --error: #ff3440;
+  --warn: #ffc533;
+  --activation: #dee8ff;
+  --code: "Source Code Pro", monospace;
+  --code-pink: #c93864;
+  --code-purple: #964dd1;
+  --code-blue: #2e5dd6;
+  --code-green: #328026;
+  --code-orange: #e37c00;
+  --primaryA11y: #2861d2;
+  --grayLv3A11y: #6c7074;
+  /* 편집기 툴바가 붙는 위치 (사이트 상단 고정 메뉴 높이) */
+  --content-editor-sticky-top: 0px;
+
+  background-color: var(--background);
+  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}

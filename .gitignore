@@ -1,0 +1,18 @@
+node_modules/
+.npm-cache/
+dist/
+dist-desktop/
+dist-web/
+release/
+.DS_Store
+*.log
+.html-preview-check/
+claude/
+# 빌드할 때 LICENSE에서 만든다 (scripts/installer-license.mjs)
+desktop/build/installer-license.txt
+token.md
+
+# 서명 인증 정보(Azure 서비스 주체)·토큰 메모는 저장소 밖에 두지만, 혹시 들어와도 올라가지 않게
+azuer인증.txt
+*인증*.txt
+token.txt

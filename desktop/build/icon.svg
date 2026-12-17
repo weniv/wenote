@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- wenote 임시 아이콘: 위니브 블루 바탕에 문서와 마크다운 표시(M↓). 디자인 아이콘으로 바꿀 것 -->
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="#2E6FF2"/>
+  <path d="M300 220h300l150 150v434a40 40 0 0 1-40 40H300a40 40 0 0 1-40-40V260a40 40 0 0 1 40-40z" fill="#ffffff"/>
+  <path d="M600 220v110a40 40 0 0 0 40 40h110z" fill="#BFD3FB"/>
+  <path d="M340 720V500h52l58 78 58-78h52v220h-56V590l-54 72-54-72v130z" fill="#2E6FF2"/>
+  <path d="M640 500h56v120h46l-74 100-74-100h46z" fill="#2E6FF2"/>
+</svg>

@@ -1,0 +1,540 @@
+@use "sass:map";
+@use "sass:math";
+@use "./function" as f;
+
+$font-weights: (
+  r: 400,
+  m: 500,
+  sb: 600,
+  b: 700,
+);
+
+$line-heights: (
+  12: 16,
+  14: 20,
+  16: 22,
+  18: 24,
+  20: 28,
+  24: 32,
+  32: 40,
+  40: 56,
+  48: 65,
+);
+
+@mixin text($props) {
+  $size: map.get($props, size);
+  $weight: map.get($props, weight);
+  $min-size: map.get($props, min-size);
+  $max-size: map.get($props, max-size);
+  $min-weight: map.get($props, min-weight);
+  $max-weight: map.get($props, max-weight);
+  $line-height: map.get($props, line-height);
+
+  color: var(--surface);
+
+  @if $line-height {
+    line-height: #{calc($line-height / 10)}rem;
+  } @else if $min-size and $max-size {
+    @if map.has-key($line-heights, $min-size) and map.has-key($line-heights, $max-size) {
+      $min-lh: map.get($line-heights, $min-size);
+      $max-lh: map.get($line-heights, $max-size);
+      $min-lh-rem: calc($min-lh / 10);
+      $max-lh-rem: calc($max-lh / 10);
+      $min-vw: 32;
+      $max-vw: 119;
+
+      line-height: clamp(
+        #{$min-lh-rem}rem,
+        calc(#{$min-lh-rem}rem + (#{$max-lh-rem - $min-lh-rem}) * ((100vw - #{$min-vw}rem) / #{$max-vw - $min-vw})),
+        #{$max-lh-rem}rem
+      );
+    } @else if map.has-key($line-heights, $min-size) {
+      line-height: #{calc(map.get($line-heights, $min-size) / 10)}rem;
+    } @else {
+      line-height: 1.4rem;
+    }
+  } @else if $size and map.has-key($line-heights, $size) {
+    line-height: #{calc(map.get($line-heights, $size) / 10)}rem;
+  } @else {
+    line-height: 1.4rem;
+  }
+
+  @if $min-size and $max-size {
+    font-size: f.fcSize($min-size, $max-size);
+  } @else if $size {
+    font-size: #{calc($size / 10)}rem;
+  } @else {
+    font-size: 1.6rem;
+  }
+
+  @if $min-weight and $max-weight {
+    font-weight: map.get($font-weights, $max-weight);
+    @include f.response(tablet) {
+      font-weight: map.get($font-weights, $min-weight);
+    }
+  } @else if $weight {
+    font-weight: map.get($font-weights, $weight);
+  } @else {
+    font-weight: 400;
+  }
+}
+
+// ===================
+//  Mixin
+// ===================
+
+// 고정 크기 - 12
+@mixin text-12-r {
+  @include text(
+    (
+      size: 12,
+      weight: r,
+    )
+  );
+}
+@mixin text-12-m {
+  @include text(
+    (
+      size: 12,
+      weight: m,
+    )
+  );
+}
+@mixin text-12-sb {
+  @include text(
+    (
+      size: 12,
+      weight: sb,
+    )
+  );
+}
+@mixin text-12-b {
+  @include text(
+    (
+      size: 12,
+      weight: b,
+    )
+  );
+}
+
+// 고정 크기 - 14
+@mixin text-14-r {
+  @include text(
+    (
+      size: 14,
+      weight: r,
+    )
+  );
+}
+@mixin text-14-m {
+  @include text(
+    (
+      size: 14,
+      weight: m,
+    )
+  );
+}
+@mixin text-14-sb {
+  @include text(
+    (
+      size: 14,
+      weight: sb,
+    )
+  );
+}
+@mixin text-14-b {
+  @include text(
+    (
+      size: 14,
+      weight: b,
+    )
+  );
+}
+
+// 고정 크기 - 16
+@mixin text-16-r {
+  @include text(
+    (
+      size: 16,
+      weight: r,
+    )
+  );
+}
+@mixin text-16-m {
+  @include text(
+    (
+      size: 16,
+      weight: m,
+    )
+  );
+}
+@mixin text-16-sb {
+  @include text(
+    (
+      size: 16,
+      weight: sb,
+    )
+  );
+}
+@mixin text-16-b {
+  @include text(
+    (
+      size: 16,
+      weight: b,
+    )
+  );
+}
+
+// 고정 크기 - 18
+@mixin text-18-r {
+  @include text(
+    (
+      size: 18,
+      weight: r,
+    )
+  );
+}
+@mixin text-18-m {
+  @include text(
+    (
+      size: 18,
+      weight: m,
+    )
+  );
+}
+@mixin text-18-sb {
+  @include text(
+    (
+      size: 18,
+      weight: sb,
+    )
+  );
+}
+@mixin text-18-b {
+  @include text(
+    (
+      size: 18,
+      weight: b,
+    )
+  );
+}
+
+// 고정 크기 - 24
+
+@mixin text-24-r {
+  @include text(
+    (
+      size: 24,
+      weight: r,
+    )
+  );
+}
+@mixin text-24-sb {
+  @include text(
+    (
+      size: 24,
+      weight: sb,
+    )
+  );
+}
+@mixin text-24-b {
+  @include text(
+    (
+      size: 24,
+      weight: b,
+    )
+  );
+}
+
+// 고정 크기 - 32
+@mixin text-32-sb {
+  @include text(
+    (
+      size: 32,
+      weight: sb,
+    )
+  );
+}
+@mixin text-32-b {
+  @include text(
+    (
+      size: 32,
+      weight: b,
+    )
+  );
+}
+
+// 고정 크기 - 40
+@mixin text-40-sb {
+  @include text(
+    (
+      size: 40,
+      weight: sb,
+    )
+  );
+}
+@mixin text-40-b {
+  @include text(
+    (
+      size: 40,
+      weight: b,
+    )
+  );
+}
+
+@mixin text-48-b {
+  @include text(
+    (
+      size: 48,
+      weight: b,
+      line-height: 56,
+    )
+  );
+}
+
+@mixin text-48-32-b {
+  @include text(
+    (
+      min-size: 32,
+      max-size: 48,
+      weight: b,
+    )
+  );
+}
+
+// 반응형
+@mixin text-32-18-b {
+  @include text(
+    (
+      min-size: 18,
+      max-size: 32,
+      weight: b,
+    )
+  );
+}
+@mixin text-40-18-b {
+  @include text(
+    (
+      min-size: 18,
+      max-size: 40,
+      weight: b,
+    )
+  );
+}
+@mixin text-40-18-sb {
+  @include text(
+    (
+      min-size: 18,
+      max-size: 40,
+      weight: sb,
+    )
+  );
+}
+@mixin text-40-32-b {
+  @include text(
+    (
+      min-size: 32,
+      max-size: 40,
+      weight: b,
+    )
+  );
+}
+@mixin text-40-32-sb {
+  @include text(
+    (
+      min-size: 32,
+      max-size: 40,
+      weight: sb,
+    )
+  );
+}
+@mixin text-40-24-sb {
+  @include text(
+    (
+      min-size: 24,
+      max-size: 40,
+      weight: sb,
+    )
+  );
+}
+@mixin text-40-24-b {
+  @include text(
+    (
+      min-size: 24,
+      max-size: 40,
+      weight: b,
+    )
+  );
+}
+@mixin text-32-24-b {
+  @include text(
+    (
+      min-size: 24,
+      max-size: 32,
+      weight: b,
+    )
+  );
+}
+@mixin text-32-24-sb {
+  @include text(
+    (
+      min-size: 24,
+      max-size: 32,
+      weight: sb,
+    )
+  );
+}
+@mixin text-24-16-b {
+  @include text(
+    (
+      min-size: 16,
+      max-size: 24,
+      weight: b,
+    )
+  );
+}
+@mixin text-24-20-b {
+  @include text(
+    (
+      min-size: 20,
+      max-size: 24,
+      weight: b,
+    )
+  );
+}
+@mixin text-20-18-b {
+  @include text(
+    (
+      min-size: 18,
+      max-size: 20,
+      weight: b,
+    )
+  );
+}
+@mixin text-24-18-b {
+  @include text(
+    (
+      min-size: 18,
+      max-size: 24,
+      weight: b,
+    )
+  );
+}
+@mixin text-24-18-sb {
+  @include text(
+    (
+      min-size: 18,
+      max-size: 24,
+      weight: sb,
+    )
+  );
+}
+@mixin text-24-18-r {
+  @include text(
+    (
+      min-size: 18,
+      max-size: 24,
+      weight: r,
+    )
+  );
+}
+@mixin text-18-16-r {
+  @include text(
+    (
+      min-size: 16,
+      max-size: 18,
+      weight: r,
+    )
+  );
+}
+@mixin text-18-16-m {
+  @include text(
+    (
+      min-size: 16,
+      max-size: 18,
+      weight: m,
+    )
+  );
+}
+@mixin text-18-16-b {
+  @include text(
+    (
+      min-size: 16,
+      max-size: 18,
+      weight: b,
+    )
+  );
+}
+@mixin text-16-14-m {
+  @include text(
+    (
+      min-size: 14,
+      max-size: 16,
+      weight: m,
+    )
+  );
+}
+@mixin text-16-14-sb {
+  @include text(
+    (
+      min-size: 14,
+      max-size: 16,
+      weight: sb,
+    )
+  );
+}
+@mixin text-16-14-r {
+  @include text(
+    (
+      min-size: 14,
+      max-size: 16,
+      weight: r,
+    )
+  );
+}
+@mixin text-14-12-r {
+  @include text(
+    (
+      min-size: 12,
+      max-size: 14,
+      weight: r,
+    )
+  );
+}
+
+// 반응형 (weight)
+@mixin text-40-b-32-sb {
+  @include text(
+    (
+      min-size: 32,
+      max-size: 40,
+      min-weight: sb,
+      max-weight: b,
+    )
+  );
+}
+@mixin text-18-m-14-r {
+  @include text(
+    (
+      min-size: 14,
+      max-size: 18,
+      min-weight: r,
+      max-weight: m,
+    )
+  );
+}
+@mixin text-16-sb-14-r {
+  @include text(
+    (
+      min-size: 14,
+      max-size: 16,
+      min-weight: r,
+      max-weight: sb,
+    )
+  );
+}
+
+// font
+@mixin code {
+  font-family: "Source Code Pro", monospace;
+}

@@ -1,0 +1,315 @@
+/* 웹판 바깥 틀: 메뉴 막대, 화면 자리(사이드바·탭 줄·문서 iframe), 묻는 창, 알림. 색은 데스크톱 탭 줄(tabs.css)과 같다. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #e9ebf0;
+  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  font-size: 13px;
+  color: #47494d;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ── 메뉴 막대 ─────────────────────────────────────────────── */
+.menubar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 6px;
+  border-bottom: 1px solid #dcdfe5;
+  background: #f3f5fa;
+  user-select: none;
+}
+
+.menubar-item {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: default;
+}
+
+/* 다운로드: 펼치는 메뉴가 아니라 링크지만 모양은 다른 메뉴와 같다 */
+a.menubar-item {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+.menubar-item:hover,
+.menubar-item.is-open {
+  background: #e1e4ea;
+  color: #121314;
+}
+
+.menubar-popup {
+  position: fixed;
+  z-index: 100;
+  min-width: 220px;
+  max-width: min(420px, calc(100vw - 8px));
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 5px;
+  border: 1px solid #d9dbe0;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(15, 20, 30, 0.16);
+  user-select: none;
+}
+
+.menubar-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+
+.menubar-entry:hover:not(:disabled),
+.menubar-entry:focus-visible {
+  outline: none;
+  background: #eef3fe;
+  color: #121314;
+}
+
+.menubar-entry:disabled {
+  color: #a3a6ab;
+}
+
+.menubar-check {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 18px;
+}
+
+.menubar-check svg,
+.menubar-accel svg {
+  width: 14px;
+  height: 14px;
+}
+
+.menubar-label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.menubar-detail {
+  flex: 0 1 auto;
+  max-width: 180px;
+  overflow: hidden;
+  color: #8a8d92;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.menubar-accel {
+  display: inline-flex;
+  flex: none;
+  margin-left: 16px;
+  color: #8a8d92;
+  font-size: 12px;
+}
+
+.menubar-separator {
+  height: 1px;
+  margin: 5px 6px;
+  background: #e6e8ec;
+}
+
+/* ── 알림 줄 (이 브라우저에서 못 하는 일) ───────────────────── */
+.notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px;
+  border-bottom: 1px solid #e6dcc0;
+  background: #fbf6e6;
+  color: #5c4a14;
+}
+
+.notice[hidden] {
+  display: none;
+}
+
+.notice span {
+  flex: 1;
+}
+
+.notice button {
+  padding: 3px 10px;
+  border: 1px solid #d9cfa8;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+/* ── 화면 자리 ─────────────────────────────────────────────── */
+.area {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.area > iframe {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0;
+  background: #f3f5fa;
+}
+
+.tabs-frame {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 38px;
+  background: #e9ebf0 !important;
+}
+
+.sidebar-frame {
+  z-index: 3;
+}
+
+.sidebar-frame[hidden] {
+  display: none;
+}
+
+/* 고르지 않은 탭의 문서 화면은 숨기되 크기는 그대로 둔다 (다시 고를 때 쪽 나누기를 새로 재지 않게) */
+.doc-frame {
+  z-index: 1;
+  visibility: hidden;
+}
+
+.doc-frame.is-active {
+  z-index: 2;
+  visibility: visible;
+}
+
+.print-frame {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── 묻는 창 ───────────────────────────────────────────────── */
+.shell-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 22, 26, 0.32);
+}
+
+.shell-dialog-backdrop::backdrop {
+  background: transparent;
+}
+
+.shell-dialog {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 22px 24px 20px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+  font-size: 14px;
+  color: #2b2d31;
+}
+
+.shell-dialog h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.shell-dialog p {
+  margin: 0;
+  color: #5c5f64;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.shell-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.shell-dialog-actions button {
+  padding: 6px 16px;
+  border: 1px solid #d9dbe0;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.shell-dialog-actions button.is-primary {
+  border-color: #2e6ff2;
+  background: #2e6ff2;
+  color: #fff;
+}
+
+.shell-dialog-actions button:focus-visible {
+  outline: 2px solid #2e6ff2;
+  outline-offset: 2px;
+}
+
+/* ── 알림 (문서 화면이 없을 때) ────────────────────────────── */
+.shell-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 150;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #2b2d31;
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  transform: translateX(-50%);
+  transition: opacity 0.3s;
+}
+
+.shell-toast.is-error {
+  background: #b3261e;
+}
+
+.shell-toast.is-leaving {
+  opacity: 0;
+}

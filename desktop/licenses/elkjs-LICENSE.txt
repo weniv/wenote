@@ -1,0 +1,15 @@
+Source Code Availability (EPL-2.0, Section 3)
+
+wenote ships elkjs unmodified, in minified form (used by Mermaid for diagram layout).
+elkjs is made available under the Eclipse Public License 2.0. You may obtain the
+complete Source Code of the version listed above from:
+
+  https://github.com/kieler/elkjs  (tag matching the version above)
+  https://www.npmjs.com/package/elkjs  (published package of the same version)
+
+elkjs is compiled from the Eclipse Layout Kernel (ELK):
+
+  https://github.com/eclipse-elk/elk
+
+Any provisions in the wenote license that differ from the EPL-2.0 are offered by
+WENIV alone and not by any Contributor to elkjs or ELK.

@@ -1,0 +1,12 @@
+/* 인터넷 없이도 같은 글꼴로 보이도록 글꼴을 앱에 넣는다 (Pretendard, Source Code Pro 모두 SIL OFL 1.1) */
+@import "@fontsource/source-code-pro/latin-400.css";
+@import "@fontsource/source-code-pro/latin-600.css";
+
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+  src: url("../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2-variations"),
+    url("../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2");
+}

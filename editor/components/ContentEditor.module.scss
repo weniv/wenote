@@ -1,0 +1,664 @@
+@use "./editorTypography" as ty;
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--grayLv2);
+  border-radius: 1.2rem;
+  background-color: var(--background);
+  min-width: 0;
+}
+
+// 편집기 단추는 사이트 전역 초기화에 기대지 않는다 (데스크톱 앱·다른 사이트에서도 같은 모양)
+// 우선순위는 전역 button과 같게(0,0,1) 낮춘다: 클래스로 준 단추 모양(.menuItem 등)을 덮지 않게 (예전 `.editor :where(button)`은 클래스와 같아 묶음 순서에 따라 메뉴 여백이 0이 됐다)
+:where(.editor) button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+// 편집 · 마크다운 원문 · 미리보기 탭: 고른 탭 아래에 선을 긋는다.
+// 편집 화면에서는 서식 도구(.toolbar) 맨 앞에 들어가 한 줄이 되고, 원문·미리보기에서는 이 줄에 탭만 있다.
+.modeBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 1.2rem;
+  border-bottom: 1px solid var(--grayLv2);
+}
+
+// 원문·미리보기의 탭 줄(+ 찾기 막대 자리): 서식 도구(.toolbar)와 같은 자리에 붙어 다닌다
+.modeSticky {
+  position: sticky;
+  top: var(--content-editor-sticky-top, 7rem);
+  z-index: 2;
+  background-color: var(--background);
+}
+
+.modeTabs {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+// 서식 도구 안의 탭: 단추 높이를 도구 단추(3.2rem)에 맞추고, 고른 탭의 선은 서식 도구 아래 테두리에 붙인다
+.toolbar .modeTabs {
+  align-self: stretch;
+  align-items: stretch;
+  margin: -0.6rem 0;
+
+  .modeButton {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+.modeButton {
+  @include ty.text-14-m;
+  position: relative;
+  padding: 1.2rem 1rem;
+  color: var(--grayLv3A11y, var(--grayLv3));
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.15s;
+
+  &::after {
+    content: "";
+    position: absolute;
+    right: 1rem;
+    bottom: -1px;
+    left: 1rem;
+    height: 2px;
+    border-radius: 1px;
+    background-color: transparent;
+    transition: background-color 0.15s;
+  }
+
+  &:hover:not(:disabled) {
+    color: var(--grayLv4);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.modeActive {
+  @include ty.text-14-sb;
+  color: var(--text, var(--surface, #121314));
+
+  &::after {
+    background-color: var(--primary);
+  }
+}
+
+// 오른쪽 안내 (이미지 올리는 중, 자동 보관)
+.modeInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem 1.2rem;
+  margin-left: auto;
+}
+
+.uploading {
+  @include ty.text-12-m;
+  color: var(--grayLv3);
+}
+
+.saveHint {
+  @include ty.text-12-m;
+  color: var(--grayLv3);
+}
+
+.rawNotice {
+  @include ty.text-14-r;
+  margin: 1.2rem 1.2rem 0;
+  padding: 1rem 1.4rem;
+  border-radius: 0.8rem;
+  background-color: var(--grayLv1);
+  color: var(--grayLv4);
+}
+
+// 저장하지 않은 글 불러오기: 창 가운데 대화 상자. 고르기 전에는 뒤 화면을 누를 수 없다.
+.recoveryBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.6rem;
+  background-color: rgb(20 22 26 / 32%);
+  animation: recovery-fade 0.15s ease-out;
+}
+
+.recoveryDialog {
+  box-sizing: border-box;
+  width: min(44rem, 100%);
+  padding: 2.4rem;
+  border-radius: 1.2rem;
+  background-color: var(--background);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 10%),
+    0 16px 48px rgb(0 0 0 / 20%);
+  color: var(--grayLv4);
+  line-height: 1.6;
+  letter-spacing: normal;
+  animation: recovery-rise 0.18s ease-out;
+}
+
+.recoveryTitle {
+  margin: 0 0 0.8rem;
+  color: var(--text, var(--surface, #121314));
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.recoveryText {
+  @include ty.text-14-r;
+  margin: 0;
+}
+
+.recoveryActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.8rem;
+  margin-top: 2.4rem;
+}
+
+// 버리기는 테두리 단추, 불러오기는 채운 단추
+.recoveryButton {
+  @include ty.text-14-sb;
+  height: 3.6rem;
+  padding: 0 1.6rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.8rem;
+  background-color: var(--background);
+  color: var(--grayLv4);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+
+  &:hover {
+    background-color: var(--grayLv1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent);
+    outline-offset: 2px;
+  }
+}
+
+.recoveryPrimary {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: #fff;
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--primary) 88%, #000);
+  }
+}
+
+@keyframes recovery-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes recovery-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem) scale(0.98);
+  }
+}
+
+.toolbar {
+  position: sticky;
+  // 사이트 상단 고정 메뉴 높이만큼 띄운다. 모달 안처럼 고정 메뉴가 없는 곳은 0으로 바꾼다.
+  top: var(--content-editor-sticky-top, 7rem);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--grayLv2);
+  border-radius: 0;
+  background-color: var(--background);
+}
+
+// 탭은 제자리에 두고 서식 도구만 한 줄로 넘긴다. 메뉴·찾기 막대는 이 창 바깥에 그린다.
+.toolbarScrollable {
+  flex-wrap: nowrap;
+  min-width: 0;
+
+  > .modeTabs,
+  > .divider {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+.toolbarScrollGroup {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 0.2rem;
+}
+
+.toolbarViewport {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 0.2rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > * {
+    flex-shrink: 0;
+  }
+}
+
+.toolbarScrollGroup .scrollButton {
+  flex: none;
+  min-width: 2.8rem;
+  padding: 0 0.4rem;
+  color: var(--grayLv3A11y, var(--grayLv3));
+}
+
+@media (pointer: coarse) {
+  .toolbarScrollGroup .scrollButton {
+    display: none;
+  }
+
+  .toolbarViewport {
+    &[data-more-left] {
+      mask-image: linear-gradient(to right, transparent, #000 2.4rem);
+    }
+
+    &[data-more-right] {
+      mask-image: linear-gradient(to right, #000 calc(100% - 2.4rem), transparent);
+    }
+
+    &[data-more-left][data-more-right] {
+      mask-image: linear-gradient(to right, transparent, #000 2.4rem, #000 calc(100% - 2.4rem), transparent);
+    }
+  }
+}
+
+.toolButton {
+  @include ty.text-14-sb;
+  // 아이콘(svg)도 글자 단추처럼 가운데 놓는다. 아이콘은 글자 크기의 1.15배(약 18px)
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.2rem;
+  height: 3.2rem;
+  padding: 0 0.7rem;
+  border-radius: 0.6rem;
+  color: var(--grayLv4);
+  font-size: 1.6rem;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+
+  &:hover:not(:disabled) {
+    background-color: var(--grayLv1);
+    color: var(--text, var(--surface, #121314));
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+.toolActive {
+  color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+
+  &:hover:not(:disabled) {
+    color: var(--primary);
+    background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+  }
+}
+
+// 글꼴·크기 고르기 단추 (한글처럼 지금 값을 보이고, 누르면 목록이 열린다)
+.toolSelect {
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0 0.6rem 0 0.9rem;
+  border: 1px solid var(--grayLv2);
+  color: var(--grayLv4);
+  font-size: 1.3rem;
+  font-weight: 500;
+
+  svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    color: var(--grayLv3);
+  }
+}
+
+.toolSelect-font {
+  width: 12.4rem;
+}
+
+.toolSelect-size {
+  width: 7.6rem;
+  margin-left: 0.4rem;
+}
+
+.toolSelectText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.divider {
+  width: 1px;
+  height: 1.8rem;
+  margin: 0 0.6rem;
+  background-color: var(--grayLv2);
+}
+
+.surface {
+  position: relative;
+}
+
+.content {
+  min-height: var(--content-editor-min-height, 48rem);
+}
+
+// 원문 블록: 평소에는 공개 화면과 같은 모양으로 보이고, 마우스를 올리거나 고칠 때만 테두리·도구가 드러난다
+.rawBlock {
+  position: relative;
+  border-radius: 0.4rem;
+  outline: 1px dashed transparent;
+  outline-offset: 0.6rem;
+  transition: outline-color 0.15s;
+
+  // 테두리는 옅게 둔다 (진한 회색 테두리는 블록을 무겁게 보이게 한다)
+  &:hover,
+  &:focus-within {
+    outline-color: var(--grayLv2);
+  }
+}
+
+.rawSelected {
+  outline: 2px solid var(--primary);
+}
+
+.rawEditing {
+  outline-color: var(--grayLv2);
+}
+
+.rawHeader {
+  position: absolute;
+  top: -0.6rem;
+  right: -0.6rem;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem 0.2rem 0.2rem 0.8rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.8rem;
+  background-color: var(--background);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 4px 12px rgb(0 0 0 / 6%);
+  transform: translateY(-100%);
+  // 본문 서식(.wmde-markdown)의 글꼴·줄간을 받지 않도록 고정한다
+  line-height: 1.6;
+  letter-spacing: normal;
+
+  .rawBlock:hover &,
+  .rawBlock:focus-within &,
+  .rawEditing &,
+  .rawLocked & {
+    display: flex;
+  }
+}
+
+// 함께 쓰는 문서에서 다른 사람이 고치는 중인 원문 블록 (lib/rawLock.js): 머리 줄을 늘 보이고 테두리를 옅게 둔다
+.rawLocked {
+  outline-color: var(--grayLv2);
+}
+
+.rawLabel {
+  @include ty.text-12-m;
+  margin-right: 0.4rem;
+  color: var(--grayLv3);
+}
+
+.rawToggle,
+.rawDelete {
+  @include ty.text-12-m;
+  height: 2.4rem;
+  padding: 0 0.8rem;
+  border-radius: 0.6rem;
+  background: none;
+  cursor: pointer;
+  transition: background-color 0.12s;
+
+  &:hover {
+    background-color: var(--grayLv1);
+  }
+}
+
+.rawDelete {
+  color: var(--error);
+}
+
+// 마크다운 원문 입력란 (원문 탭·원문 블록): 흰 바탕에 또렷한 글자.
+// 한글은 코드 글꼴(Source Code Pro)에 없으므로 Pretendard로 보이게 해, 시스템 고정폭 글꼴(흐리고 가는 글꼴)로 떨어지지 않게 한다.
+.rawTextarea,
+.markdownArea {
+  // 안쪽 여백을 폭에 넣는다. 넣지 않으면 여백만큼 블록 오른쪽으로 삐져나간다.
+  box-sizing: border-box;
+  width: 100%;
+  border: 0;
+  resize: vertical;
+  font-family: "Source Code Pro", "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", monospace;
+  font-size: 1.4rem;
+  line-height: 1.8;
+  letter-spacing: normal;
+  color: var(--text, var(--surface, #24292f));
+  caret-color: var(--primary);
+  background: transparent;
+  outline: none;
+  tab-size: 4;
+
+  &::selection {
+    background-color: color-mix(in srgb, var(--primary) 18%, transparent);
+  }
+
+  &::placeholder {
+    color: var(--grayLv3);
+  }
+}
+
+// 원문 블록: 회색 판 대신 아주 옅은 바탕과 가는 테두리. 고치는 중에는 테두리가 또렷해진다.
+.rawTextarea {
+  display: block;
+  min-height: 6rem;
+  padding: 1.2rem 1.6rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.8rem;
+  background-color: color-mix(in srgb, var(--grayLv1) 45%, var(--background));
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:focus {
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--grayLv2));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
+  }
+}
+
+// 원문 블록 입력란 위에 겹쳐 칠하는 찾은 자리 (RawMarkdownView). 입력란 바로 위 같은 자리에 같은 글을 투명하게 둔다.
+.rawHighlightsWrap {
+  position: relative;
+  height: 0;
+}
+
+.rawHighlights {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  overflow: hidden;
+  border-color: transparent;
+  background: transparent;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+
+  // 본문 쪽 .search-match 규칙(ContentEditor.scss)보다 앞서도록 한 단계 더 구체적으로 쓴다
+  &.rawHighlights :global(.search-match) {
+    border-radius: 0.2rem;
+    background-color: rgb(253 224 71 / 45%);
+    box-shadow: none;
+    color: transparent;
+  }
+
+  &.rawHighlights :global(.search-match-current) {
+    background-color: rgb(251 146 60 / 55%);
+  }
+}
+
+// 원문 탭: 편집 화면과 같은 글 폭(좌우 여백)으로 쓴다 (ContentEditor.scss의 본문 여백)
+.markdownArea {
+  min-height: var(--content-editor-min-height, 60rem);
+  padding: 2.4rem 6.4rem;
+
+  @media (hover: none) {
+    padding: 2.4rem;
+  }
+
+  // 글 길이만큼 늘어나 화면(페이지)만 스크롤한다. 입력란 안 스크롤과 겹쳐 스크롤 막대가 둘 생기지 않게 한다.
+  // 지원하지 않는 브라우저는 예전처럼 입력란 안에서 스크롤한다.
+  @supports (field-sizing: content) {
+    field-sizing: content;
+    resize: none;
+  }
+}
+
+// 편집 화면과 같은 글 폭이 되도록 편집기 본문(ContentEditor.scss)과 같은 여백을 쓴다
+.preview {
+  min-height: var(--content-editor-min-height, 48rem);
+  padding: 2.4rem 6.4rem;
+
+  @media (hover: none) {
+    padding: 2.4rem;
+  }
+}
+
+.rawToggle {
+  color: var(--primary);
+}
+
+// HTML 주석 (RawMarkdownView): 공개 화면에 보이지 않는 글이라 옅게
+.rawComment {
+  @include ty.text-14-m;
+  padding: 0.6rem 1rem;
+  border-left: 2px solid var(--grayLv2);
+  color: var(--grayLv3);
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+
+.rawCommentMark {
+  margin-right: 0.8rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.4rem;
+  font-size: 0.85em;
+}
+
+// 원문 블록의 공개 화면 모양. 블록 안 요소 사이 간격은 본문(.wmde-markdown > * + *)과 같게 둔다.
+.rawPreview {
+  pointer-events: none;
+
+  > * + * {
+    margin-top: var(--spacing);
+  }
+
+  .rawTextarea + & {
+    margin-top: 1.6rem;
+    padding-top: 1.6rem;
+    border-top: 1px dashed var(--grayLv2);
+  }
+}
+
+// 도구 막대 오른쪽 끝에 붙는 단추 (찾기)
+.toolEnd {
+  margin-left: auto;
+}
+
+// 원문 입력란과 찾은 자리 칠하기 (입력란 뒤에 같은 글을 투명하게 깐다)
+.markdownWrap {
+  position: relative;
+
+  > textarea {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.markdownHighlights {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+
+  :global(.search-match) {
+    border-radius: 0.2rem;
+    background-color: rgb(253 224 71 / 45%);
+    color: transparent;
+  }
+
+  :global(.search-match-current) {
+    background-color: rgb(251 146 60 / 55%);
+  }
+}
+
+// 휴대폰 폭: 서식 도구 한 줄에 단추가 두세 개만 보였다 → 탭 이름을 줄이고, 글꼴·크기 고르기는 줄 끝으로 보낸다
+// (굵게·기울임·제목이 먼저 보인다. 10/25 위룸·편집기 휴대폰 검토)
+.modeShort {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .modeLong {
+    display: none;
+  }
+
+  .modeShort {
+    display: inline;
+  }
+
+  .toolFontDivider {
+    order: 1;
+  }
+
+  .toolFont {
+    order: 2;
+  }
+}

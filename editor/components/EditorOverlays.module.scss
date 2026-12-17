@@ -1,0 +1,2118 @@
+@use "./editorTypography" as ty;
+@use "./mermaid";
+
+// 편집기 위에 띄우는 메뉴(슬래시 메뉴·블록 핸들·서식 메뉴) 공통 모양
+// 본문 서식(.wmde-markdown)과 섞이지 않도록 글꼴·줄간을 고정한다.
+
+.popover {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid color-mix(in srgb, var(--grayLv2) 80%, transparent);
+  border-radius: 1rem;
+  background-color: var(--background);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 6%),
+    0 8px 24px rgb(0 0 0 / 10%);
+  color: var(--text, var(--surface));
+  line-height: 1.5;
+  letter-spacing: normal;
+  font-family: "Pretendard", sans-serif;
+}
+
+// 사이트 전역 초기화에 기대지 않는다
+// 우선순위는 전역 button과 같게(0,0,1) 낮춘다: 클래스로 준 단추 모양(.menuItem 등)을 덮지 않게 (예전 `.editor :where(button)`은 클래스와 같아 묶음 순서에 따라 메뉴 여백이 0이 됐다)
+:where(.popover) button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.above {
+  transform: translateY(-100%);
+}
+
+// 슬래시 메뉴·블록 메뉴
+.slashMenu,
+.blockMenu {
+  width: 30rem;
+  max-height: 36rem;
+  overflow-y: auto;
+  padding: 0.6rem;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--grayLv2) transparent;
+}
+
+.menuItem {
+  @include ty.text-14-m;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.5rem 0.8rem 0.5rem 0.5rem;
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--text, var(--surface, #121314));
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.1s;
+
+  &:hover:not(:disabled) {
+    background-color: var(--grayLv1);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.menuItemActive {
+  background-color: var(--grayLv1);
+}
+
+// 지금 고른 값 (표 열 정렬 등): 파란 글자
+.menuItemChecked {
+  color: var(--primary);
+}
+
+// 메뉴 앞 아이콘 상자 (아이콘은 글자 크기의 1.15배)
+.menuIcon {
+  @include ty.text-12-sb;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.6rem;
+  background-color: var(--background);
+  color: var(--grayLv4);
+  font-size: 1.5rem;
+
+  .danger & {
+    color: var(--error);
+  }
+}
+
+.menuLabel {
+  flex: 1;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+// 문법 힌트는 길면 말줄임으로 자른다 (메뉴 이름이 줄바꿈되지 않게)
+.menuHint {
+  @include ty.text-12-r;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--grayLv3);
+  font-family: var(--code);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuHintText {
+  font-family: inherit;
+}
+
+// 슬래시 메뉴에서 따로 묶은 칸 이름 (웹 공개용 블록)
+.menuGroup {
+  @include ty.text-12-r;
+  margin: 0.6rem 0 0;
+  padding: 0.8rem 0.8rem 0.4rem;
+  border-top: 1px solid var(--grayLv2);
+  color: var(--grayLv3);
+  font-weight: 600;
+}
+
+// 메모: 서식 메뉴의 메모 입력란과 메모 카드
+.memoForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: min(30rem, calc(100vw - 3.2rem));
+  padding: 0.2rem;
+  white-space: normal;
+}
+
+.memoInput {
+  @include ty.text-14-r;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 7.2rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.6rem;
+  background-color: var(--background);
+  color: inherit;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent);
+  }
+
+  &::placeholder {
+    color: var(--grayLv3);
+  }
+}
+
+// 방문자 메모의 비밀번호 4자리 (MemoPinField.jsx, 위룸 공개 편집)
+.memoPin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+
+.memoPinLabel {
+  @include ty.text-12-m;
+  color: var(--grayLv4);
+}
+
+.memoPinInput {
+  @include ty.text-14-r;
+  box-sizing: border-box;
+  width: 8rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.6rem;
+  background-color: var(--background);
+  color: inherit;
+  letter-spacing: 0.3em;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent);
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--error);
+  }
+}
+
+.memoPinError {
+  @include ty.text-12-r;
+  flex-basis: 100%;
+  color: var(--error);
+}
+
+// 블록 메뉴 '이름 바꾸기' (문서 링크 블록, BlockHandle.jsx)
+.renameForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  .menuGroup {
+    margin: 0;
+    padding: 0.4rem 0.4rem 0;
+    border-top: 0;
+  }
+}
+
+.renameInput {
+  @include ty.text-14-r;
+  box-sizing: border-box;
+  width: 100%;
+  height: 3.6rem;
+  padding: 0 1rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.6rem;
+  background-color: var(--background);
+  color: inherit;
+  outline: none;
+
+  &:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent);
+  }
+}
+
+.renameError {
+  @include ty.text-12-r;
+  margin: 0;
+  padding: 0 0.4rem;
+  color: var(--error);
+}
+
+.memoActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.memoCancel {
+  @include ty.text-14-sb;
+  height: 3.2rem;
+  padding: 0 1rem;
+  border-radius: 0.6rem;
+  color: var(--grayLv4);
+  cursor: pointer;
+  transition: background-color 0.12s;
+
+  &:hover {
+    background-color: var(--grayLv1);
+  }
+}
+
+.memoCard {
+  width: 32rem;
+  padding: 1.2rem 1.2rem 0.8rem;
+}
+
+.memoHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+
+.memoTitle {
+  @include ty.text-12-sb;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--grayLv4);
+  font-size: 1.2rem;
+}
+
+.memoDate {
+  @include ty.text-12-m;
+  color: var(--grayLv3);
+}
+
+.memoText {
+  @include ty.text-14-r;
+  margin: 0 0 0.8rem;
+  color: var(--text, var(--surface, #121314));
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+// 메모 답장 (MemoPopover.jsx): 메모 아래에 쓴 순서로, 왼쪽 줄로 메모에 딸린 글임을 보인다
+.memoReplies {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  max-height: 28rem;
+  margin: 0.4rem 0 0;
+  padding: 0.8rem 0 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--grayLv2);
+  list-style: none;
+}
+
+.memoReply {
+  padding-left: 1rem;
+  border-left: 2px solid rgb(234 179 8 / 60%);
+}
+
+.memoReplyHead {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.4rem;
+}
+
+.memoReplyAuthor {
+  @include ty.text-12-sb;
+  color: var(--grayLv4);
+}
+
+.memoReplyTools {
+  display: inline-flex;
+  gap: 0.2rem;
+  margin-left: auto;
+}
+
+.memoReplyTool {
+  @include ty.text-12-m;
+  height: 2.4rem;
+  padding: 0 0.6rem;
+  border-radius: 0.4rem;
+  color: var(--grayLv3);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--grayLv1);
+    color: var(--grayLv4);
+  }
+}
+
+.memoReplyText {
+  @include ty.text-14-r;
+  margin: 0;
+  color: var(--text, var(--surface, #121314));
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.memoReplyForm {
+  width: 100%;
+  margin-top: 0.8rem;
+  padding: 0;
+}
+
+.memoReplyInput {
+  min-height: 4.8rem;
+}
+
+// 고른 항목 표시 (글꼴·크기 목록)
+.menuCheck {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--primary);
+  font-size: 1.4rem;
+}
+
+.menuGroup {
+  @include ty.text-12-m;
+  margin: 0.6rem 0.8rem 0.4rem;
+  color: var(--grayLv3);
+}
+
+.menuDivider {
+  margin: 0.6rem -0.6rem;
+  border: 0;
+  border-top: 1px solid var(--grayLv2);
+}
+
+.danger {
+  color: var(--error);
+
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--error) 8%, transparent);
+  }
+}
+
+// @ 멘션 메뉴 (MentionMenu.jsx)
+.mentionMenu {
+  width: 26rem;
+  max-height: 32rem;
+  overflow-y: auto;
+  padding: 0.6rem;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--grayLv2) transparent;
+}
+
+.mentionAvatar {
+  @include ty.text-12-sb;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: var(--grayLv1);
+  color: var(--grayLv4);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.mentionName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  @include ty.text-14-r;
+  padding: 0.8rem;
+  color: var(--grayLv3);
+}
+
+// 블록 핸들 (+ ⋮⋮)
+.handleBar {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  gap: 0.2rem;
+}
+
+.handleButton {
+  @include ty.text-14-sb;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--grayLv3);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s, color 0.12s;
+
+  &:hover {
+    background-color: var(--grayLv1);
+    color: var(--grayLv4);
+  }
+}
+
+.dragHandle {
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+// 서식 메뉴 (글자 선택 시)
+.formatBar {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.4rem;
+  border-radius: 0.8rem;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+}
+
+.formatBarBelow {
+  transform: translate(-50%, 0);
+}
+
+.formatButton {
+  @include ty.text-14-sb;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.2rem;
+  height: 3.2rem;
+  padding: 0 0.7rem;
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--grayLv4);
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+
+  &:hover {
+    background-color: var(--grayLv1);
+    color: var(--text, var(--surface, #121314));
+  }
+}
+
+// 형광펜처럼 글자로 된 단추
+.formatButton:not(:has(svg)) {
+  font-size: 1.3rem;
+}
+
+// 더 갈 데가 없는 단추 (그림 차례 바꾸기의 맨 앞·맨 뒤)
+.formatButton:disabled {
+  opacity: 0.35;
+  cursor: default;
+
+  &:hover {
+    background: none;
+    color: var(--grayLv4);
+  }
+}
+
+.formatActive {
+  color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+
+  &:hover {
+    color: var(--primary);
+  }
+}
+
+// 링크·버튼 주소 입력
+.buttonBar,
+.inlineForm {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.buttonBar {
+  padding: 0.6rem 0.8rem;
+}
+
+// 링크 말풍선: 커서가 링크 안에 있을 때 주소와 열기·복사·고치기·지우기
+.linkBubble {
+  gap: 0.2rem;
+  padding: 0.4rem 0.4rem 0.4rem 1rem;
+  white-space: nowrap;
+}
+
+// 고른 글자 위·아래 막대는 화면보다 넓어지지 않는다 (SelectionMenu keepInside가 화면 안으로 민다)
+.popover[data-keep-inside] {
+  max-width: calc(100vw - 1.6rem);
+}
+
+.linkBubbleHref {
+  @include ty.text-14-r;
+  max-width: min(32rem, calc(100vw - 18rem));
+  margin-right: 0.4rem;
+  overflow: hidden;
+  color: var(--primary);
+  text-overflow: ellipsis;
+}
+
+.inlineLabel {
+  @include ty.text-12-m;
+  flex-shrink: 0;
+  color: var(--grayLv3);
+}
+
+.inlineInput {
+  @include ty.text-14-r;
+  width: 28rem;
+  height: 3.2rem;
+  padding: 0 1rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.6rem;
+  background-color: var(--background);
+  color: inherit;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent);
+  }
+}
+
+// 짧은 값(교재 그림 너비 등) 입력란
+.inlineInputNarrow {
+  width: 8rem;
+}
+
+.inlineSubmit {
+  @include ty.text-14-sb;
+  flex-shrink: 0;
+  height: 3.2rem;
+  padding: 0 1.2rem;
+  border-radius: 0.6rem;
+  background-color: var(--primary);
+  color: #fff;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+// 코드 블록: 위쪽 머리줄 왼쪽에 언어 버튼, 오른쪽에 복사 버튼. 버튼은 블록에 마우스를 올렸을 때 또렷해진다.
+.codeBlock {
+  position: relative;
+  // 쪽 윤곽·인쇄에서 코드 블록을 통째로 다음 쪽으로 넘긴다 (머리줄과 코드가 갈라지지 않게)
+  break-inside: avoid;
+
+  // 머리줄 자리를 비우고, 공개 화면의 오른쪽 여백(복사 버튼 자리)은 머리줄로 옮겼으니 줄인다
+  > pre {
+    padding: 4.4rem 3.2rem 1.2rem !important;
+  }
+}
+
+.codeHeader {
+  position: absolute;
+  top: 0.8rem;
+  right: 0.8rem;
+  left: 3.2rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  // 본문 서식(.wmde-markdown)의 글꼴·줄간을 받지 않도록 고정한다
+  font-family: "Pretendard", sans-serif;
+  line-height: 1.5;
+  letter-spacing: normal;
+  user-select: none;
+}
+
+.codeIcon {
+  display: block;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.codeLanguageButton,
+.codeCopyButton {
+  @include ty.text-12-m;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.6rem;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--grayLv3);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    opacity 0.15s;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background-color: rgb(0 0 0 / 6%);
+    color: var(--grayLv4);
+    outline: none;
+  }
+}
+
+.codeLanguageButton {
+  margin-left: -0.8rem;
+
+  .codeIcon {
+    width: 1.2rem;
+    height: 1.2rem;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  // 읽기 전용이면 이름만 보인다
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.codeCopyButton {
+  opacity: 0;
+}
+
+.codeBlock:hover,
+.codeMenuOpen {
+  // 언어 목록이 다음 코드 블록(같은 position: relative)의 머리줄 아래로 깔리지 않게 이 블록을 위로 올린다
+  z-index: 6;
+
+  .codeCopyButton,
+  .codeLanguageButton:not(:disabled) .codeIcon {
+    opacity: 1;
+  }
+}
+
+.codeCopied {
+  opacity: 1;
+  color: var(--primary);
+
+  &:hover:not(:disabled) {
+    color: var(--primary);
+  }
+}
+
+// 언어 목록: 언어 버튼 바로 아래에 붙는다. 좁은 화면에서는 코드 블록 폭을 넘지 않는다.
+.codeLanguageMenu {
+  top: calc(100% + 0.4rem);
+  left: -0.8rem;
+  display: flex;
+  flex-direction: column;
+  width: 24rem;
+  max-width: calc(100% + 0.8rem);
+  overflow: hidden;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// 화면 아래쪽 코드 블록: 언어 버튼 위로 펼친다
+.codeLanguageMenuUp {
+  top: auto;
+  bottom: calc(100% + 0.4rem);
+}
+
+.codeLanguageSearch {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.6rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.6rem;
+  color: var(--grayLv3);
+  cursor: text;
+  transition: border-color 0.15s;
+
+  &:focus-within {
+    border-color: var(--primary);
+  }
+
+  input {
+    @include ty.text-14-r;
+    flex: 1;
+    min-width: 0;
+    height: 3.2rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text, var(--surface));
+    outline: none;
+
+    &::placeholder {
+      color: var(--grayLv3);
+    }
+  }
+}
+
+.codeLanguageList {
+  max-height: 26rem;
+  overflow-y: auto;
+  padding: 0 0.4rem 0.4rem;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--grayLv2) transparent;
+}
+
+.codeLanguageOption {
+  @include ty.text-14-r;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.5rem 0.8rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .codeIcon {
+    color: var(--primary);
+  }
+}
+
+.codeLanguageActive {
+  background-color: var(--grayLv1);
+}
+
+.mermaidPreview {
+  position: relative;
+  margin-top: 0.8rem;
+  padding: 2.8rem 2rem 2rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 1rem;
+  background-color: var(--background);
+  user-select: none;
+
+  > :global(.mermaid-wrapper) {
+    @include mermaid.viewport;
+  }
+}
+
+// 머리줄 오른쪽: Mermaid 보기 단추 + 복사
+.codeTools {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+
+// [실행]·[중지] (호스트가 실행기를 넘긴 화면만, lib/codeRun.js). 복사와 달리 늘 보인다
+.codeRunButton {
+  @include ty.text-12-m;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.6rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background-color: var(--primary);
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 0.15s;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+
+  .codeIcon {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+}
+
+.codeRunStop {
+  background-color: var(--background);
+  color: var(--error);
+  box-shadow: inset 0 0 0 1px var(--grayLv2);
+
+  &:hover {
+    filter: none;
+  }
+}
+
+// 실행 결과 칸: 호스트가 입력 칸·결과를 그린다. 비어 있으면(아직 실행 전) 자리도 차지하지 않는다
+.codeRunPanel {
+  margin-top: 0.8rem;
+  font-family: "Pretendard", sans-serif;
+  line-height: 1.5;
+  white-space: normal;
+  cursor: auto;
+
+  &:empty {
+    display: none;
+  }
+}
+
+// 인쇄·PDF에는 코드만 (실행 결과는 보는 사람의 화면에만 있는 것)
+@media print {
+  .codeRunButton,
+  .codeRunPanel {
+    display: none !important;
+  }
+}
+
+// Mermaid 보기 방식 [코드+그림 | 그림만 | 코드만] (codeBlockView.js)
+.mermaidViewSwitch {
+  display: inline-flex;
+  padding: 0.2rem;
+  border-radius: 0.8rem;
+  background-color: var(--grayLv1);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.mermaidViewButton {
+  @include ty.text-12-m;
+  height: 2.2rem;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--grayLv3);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    color: var(--text, var(--surface, #121314));
+  }
+
+  &[aria-pressed="true"] {
+    background-color: var(--background);
+    color: var(--text, var(--surface, #121314));
+    box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  }
+}
+
+// 그림만: 그림을 그렸으면 코드를 감추고 그림을 머리줄 아래에 둔다. 커서가 들어오거나(키보드로 옮김)
+// 그리지 못했으면(문법 오류) 고칠 수 있게 코드를 그대로 보인다
+.codeBlock[data-mermaid-view="preview"][data-mermaid="ready"]:not([data-cursor-inside]) {
+  > pre {
+    display: none;
+  }
+
+  > .mermaidPreview {
+    margin-top: 0;
+    padding-top: 4.4rem;
+  }
+
+  .mermaidLabel {
+    display: none;
+  }
+}
+
+.mermaidLabel {
+  @include ty.text-12-m;
+  position: absolute;
+  top: 0.6rem;
+  left: 1rem;
+  color: var(--grayLv3);
+}
+
+.mermaidError {
+  @include ty.text-12-r;
+  margin-top: 0.8rem;
+  color: var(--error);
+}
+
+// HTML은 미리보기 단추 이름이 길어 좁은 화면에서 머리줄이 자연스럽게 줄 바뀌게 둔다.
+.codeBlock[data-html-view] {
+  container-type: inline-size;
+
+  > .codeHeader {
+    position: relative;
+    inset: auto;
+    flex-wrap: wrap;
+    padding: 0.8rem 1rem;
+    border-radius: 0.8rem 0.8rem 0 0;
+    background: var(--grayLv1);
+  }
+
+  .codeLanguageButton {
+    margin-left: 0;
+  }
+
+  .codeTools,
+  .mermaidViewSwitch {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .mermaidViewButton {
+    white-space: nowrap;
+  }
+
+  .codeCopyButton {
+    opacity: 1;
+  }
+
+  > pre {
+    margin-top: 0 !important;
+    padding-top: 1.2rem !important;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+}
+
+@container (max-width: 36rem) {
+  .codeBlock[data-html-view] > .codeHeader {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.4rem;
+
+    .codeLanguageButton {
+      justify-self: start;
+    }
+
+    .codeTools {
+      display: contents;
+    }
+
+    .codeCopyButton {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .mermaidViewSwitch {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+  }
+}
+
+.htmlPreview {
+  position: relative;
+  margin-top: 0.8rem;
+  padding: 2.8rem 0.8rem 0.8rem;
+  border: 1px dashed var(--grayLv2);
+  border-radius: 0.8rem;
+
+  &[hidden] {
+    display: none;
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-radius: 0.4rem;
+    background: #fff;
+    color-scheme: light;
+  }
+}
+
+// 바깥 주소의 그림·서식을 막아 둔 미리보기: 무엇을 막았는지와 [불러오기] (htmlPreviewRemote "ask")
+.htmlRemoteNotice {
+  @include ty.text-12-r;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0.8rem 0 0;
+  color: var(--grayLv3A11y, var(--grayLv3));
+
+  &[hidden] {
+    display: none;
+  }
+
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.htmlRemoteButton {
+  @include ty.text-12-r;
+  flex: none;
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.4rem;
+  background: var(--background);
+  color: var(--surface);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--grayLv1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+}
+
+.codeBlock[data-html-view="preview"]:not([data-cursor-inside]) {
+  > pre {
+    display: none;
+  }
+}
+
+// 표 크기 고르기 (한글처럼 칸 위에 마우스를 올려 행·열 수를 고른다)
+.tablePicker {
+  padding: 1.2rem;
+  outline: none;
+}
+
+.tableGrid {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.tableCell {
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.3rem;
+  background-color: var(--background);
+  cursor: pointer;
+}
+
+// 손가락으로 고르는 화면은 칸을 키운다 (1.8rem 칸은 옆 칸이 눌렸다, 10/25 휴대폰 검토)
+@media (pointer: coarse) {
+  .tableCell {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+}
+
+.tableCellActive {
+  border-color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 14%, var(--background));
+}
+
+.tableSize {
+  @include ty.text-14-m;
+  margin-top: 0.8rem;
+  text-align: center;
+  color: var(--grayLv4);
+}
+
+// 표 조작: 행·열 핸들은 표 테두리 위에 걸쳐 띄우고, + 단추는 맨 오른쪽 아래 칸 옆에 작게 붙인다
+.tableHandle {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.5rem;
+  background-color: var(--background);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  color: var(--grayLv3);
+  font-size: 1.3rem;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+
+  &:hover {
+    color: var(--grayLv4);
+    background-color: var(--grayLv1);
+  }
+}
+
+.rowHandle {
+  width: 1.6rem;
+  height: 2.4rem;
+}
+
+.colHandle {
+  width: 2.4rem;
+  height: 1.6rem;
+}
+
+.tableHandleActive {
+  border-color: var(--primary);
+  color: #fff;
+  background-color: var(--primary);
+
+  &:hover {
+    color: #fff;
+    background-color: var(--primary);
+  }
+}
+
+// 맨 아래 행·맨 오른쪽 열 추가: 평소에는 옅게, 마우스를 올리면 또렷하게
+// 맨 오른쪽 아래 칸 옆의 작은 + (TableControls.jsx): 오른쪽 = 열 추가, 아래 = 행 추가. 자리는 단추의 가운데 기준으로 준다
+.tableAddButton {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 1px solid var(--grayLv2);
+  border-radius: 50%;
+  background-color: var(--background);
+  color: var(--grayLv3A11y, var(--grayLv3));
+  font-size: 1.3rem;
+  line-height: 1;
+  opacity: 0.8;
+  cursor: pointer;
+  transition: opacity 0.12s, background-color 0.12s, color 0.12s, border-color 0.12s;
+
+  svg {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+    border-color: var(--primary);
+    color: var(--primary);
+    background-color: color-mix(in srgb, var(--primary) 10%, var(--background));
+  }
+}
+
+.addRowButton {
+  transform: translateX(-50%);
+}
+
+.addColButton {
+  transform: translateY(-50%);
+}
+
+.tableMenu {
+  width: 24rem;
+}
+
+// 행·열을 끌 때 놓을 자리
+.tableDropLine {
+  position: absolute;
+  z-index: 4;
+  border-radius: 0.2rem;
+  background-color: var(--primary);
+  pointer-events: none;
+}
+
+// 여백에서 끌어 블록 고르기 사각형 (BlockSelectBox.jsx)
+.blockSelectBox {
+  position: absolute;
+  z-index: 4;
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  border-radius: 0.2rem;
+  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+  pointer-events: none;
+}
+
+// 통째로 고른 블록 위에 겹치는 판 (BlockSelectMarks.jsx). 글 위에 옅게 덮는다
+.blockSelectMark {
+  position: absolute;
+  z-index: 1;
+  border-radius: 0.4rem;
+  background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+  pointer-events: none;
+}
+
+// 찾기·바꾸기 막대 (FindBar.jsx). 도구 막대(붙어 다니는 막대) 오른쪽 아래에 붙는다.
+.findBar {
+  top: calc(100% + 0.6rem);
+  right: 1.2rem;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: min(42rem, calc(100% - 2.4rem));
+  padding: 0.6rem;
+}
+
+// 원문 보기: 도구 막대가 없으니 붙어 다니는 탭 줄(.modeSticky) 아래에 띄운다
+.findDock {
+  position: relative;
+  z-index: 6;
+  height: 0;
+
+  .findBar {
+    top: 0.8rem;
+  }
+}
+
+.findRow {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.findInput {
+  @include ty.text-14-r;
+  flex: 1;
+  min-width: 0;
+  height: 3.2rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.6rem;
+  background: var(--background);
+  color: var(--text, var(--surface));
+  outline: none;
+  transition: border-color 0.15s;
+
+  &:focus {
+    border-color: var(--primary);
+  }
+
+  &::placeholder {
+    color: var(--grayLv3);
+  }
+}
+
+.findCount {
+  @include ty.text-12-m;
+  min-width: 4.4rem;
+  padding: 0 0.4rem;
+  color: var(--grayLv3);
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.findNone {
+  color: var(--error);
+}
+
+.findIconButton,
+.findTextButton {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 3.2rem;
+  border-radius: 0.6rem;
+  color: var(--grayLv4);
+  cursor: pointer;
+  transition: background-color 0.12s;
+
+  &:hover:not(:disabled) {
+    background-color: var(--grayLv1);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.findIconButton {
+  width: 3.2rem;
+}
+
+.findCase {
+  @include ty.text-12-sb;
+}
+
+.findToggleOn {
+  background-color: var(--activation, var(--grayLv1));
+  color: var(--primary);
+}
+
+.findTextButton {
+  @include ty.text-12-m;
+  padding: 0 1rem;
+  white-space: nowrap;
+}
+
+.findSpacer {
+  flex-shrink: 0;
+  width: 3.2rem;
+}
+
+// 그림 메뉴 (ImageMenu.jsx)
+.imageMenu {
+  z-index: 6;
+}
+
+// 보통 그림의 크기 손잡이 (ImageMenu.jsx): 고른 그림의 오른쪽 아래 모서리. 떠 있는 그림의 손잡이와 같은 모양
+.imageResizeHandle {
+  position: absolute;
+  z-index: 6;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: -0.6rem 0 0 -0.6rem;
+  border: 1.5px solid var(--primary);
+  border-radius: 0.2rem;
+  background: #fff;
+  cursor: nwse-resize;
+}
+
+// 끄는 동안 새 크기를 보이는 점선 틀과 % 이름표
+.imageResizeGhost {
+  position: absolute;
+  z-index: 5;
+  border: 1.5px dashed var(--primary);
+  border-radius: 0.2rem;
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  pointer-events: none;
+}
+
+.imageResizeLabel {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.4rem;
+  background: var(--primary);
+  color: #fff;
+  font-size: 1.2rem;
+  line-height: 1.6;
+}
+
+// 고칠 것을 알리는 단추 (그림 메뉴의 "설명 없음")
+.formatWarn {
+  color: #b45309;
+}
+
+.imageMenuHint {
+  padding: 0 0.8rem 0 0.6rem;
+  color: var(--grayLv3);
+  font-size: 1.2rem;
+  white-space: nowrap;
+}
+
+// 그림 속성 창 (ImagePropertiesDialog.jsx, 한글의 개체 속성)
+.dialogBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.6rem;
+  background-color: rgb(0 0 0 / 18%);
+}
+
+.imageDialog {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  width: min(42rem, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 2rem;
+  white-space: normal;
+
+  :where(input) {
+    margin: 0;
+    font: inherit;
+  }
+}
+
+.dialogTitle {
+  margin: 0;
+  color: var(--text, var(--surface, #121314));
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.dialogGroup {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  &:disabled {
+    opacity: 0.45;
+  }
+}
+
+.dialogLegend {
+  @include ty.text-12-sb;
+  margin-bottom: 0.6rem;
+  padding: 0;
+  color: var(--grayLv3);
+}
+
+.placementList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.placementOption {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.8rem;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.8rem;
+  cursor: pointer;
+  transition: border-color 0.12s, background-color 0.12s;
+
+  input {
+    grid-row: span 2;
+    accent-color: var(--primary);
+  }
+
+  &:hover {
+    background-color: var(--grayLv1);
+  }
+}
+
+.placementActive {
+  border-color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+  }
+}
+
+.placementLabel {
+  @include ty.text-14-sb;
+  color: var(--text, var(--surface, #121314));
+}
+
+.placementHint {
+  @include ty.text-12-r;
+  color: var(--grayLv3);
+}
+
+.dialogFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.6rem;
+}
+
+.dialogField {
+  @include ty.text-14-m;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--grayLv4);
+}
+
+// 한 줄을 다 쓰는 글 입력 (그림의 대체 글·캡션)
+.dialogFieldWide {
+  @include ty.text-14-m;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: var(--grayLv4);
+
+  & + & {
+    margin-top: 0.6rem;
+  }
+
+  > span {
+    flex: none;
+    width: 5.2rem;
+  }
+
+  .dialogInput {
+    flex: 1;
+    width: auto;
+    text-align: left;
+  }
+}
+
+.dialogInput {
+  @include ty.text-14-r;
+  box-sizing: border-box;
+  width: 7.6rem;
+  height: 3.2rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.6rem;
+  background-color: var(--background);
+  color: inherit;
+  text-align: right;
+  outline: none;
+
+  &:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent);
+  }
+}
+
+.dialogUnit {
+  color: var(--grayLv3);
+}
+
+.dialogNote,
+.dialogHelp {
+  @include ty.text-12-r;
+  margin: 0.6rem 0 0;
+  color: var(--grayLv3);
+}
+
+.dialogWarn {
+  color: var(--error, #d14343);
+}
+
+.dialogHelp {
+  margin: 0;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--grayLv1);
+}
+
+// 메모 여백 (MemoMargin.jsx, 한글처럼): 글 칸 오른쪽에 메모 상자를 세우고 글자에서 선을 잇는다. 가로 자리(left)는 MemoMargin이 정한다.
+.memoMarginLayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+}
+
+.memoLines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+
+  polyline {
+    stroke: rgb(234 179 8 / 75%);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+  }
+}
+
+.memoMarginCard {
+  position: absolute;
+  left: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: 22rem;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid rgb(234 179 8 / 45%);
+  border-left: 3px solid rgb(234 179 8 / 85%);
+  border-radius: 0.6rem;
+  // 바탕은 화면 바탕에 노랑을 섞는다. 고정된 연노랑이면 어두운 화면에서 글자(밝은 --surface)가 바탕에 묻혔다
+  background-color: color-mix(in srgb, rgb(234 179 8) 14%, var(--background, #ffffff));
+  color: var(--text, var(--surface, #121314));
+  font-family: "Pretendard", sans-serif;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: box-shadow 0.12s;
+
+  &:hover {
+    box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+  }
+}
+
+// 자리가 모자랄 때(좁은 창) 상자 대신 세우는 작은 표시. 누르면 메모 카드가 열린다.
+.memoMarker {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 2.8rem;
+  height: 2.8rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgb(234 179 8 / 55%);
+  border-radius: 50%;
+  background-color: color-mix(in srgb, rgb(234 179 8) 14%, var(--background, #ffffff));
+  color: color-mix(in srgb, rgb(161 98 7) 70%, var(--surface, #121314));
+  font-size: 1.5rem;
+  cursor: pointer;
+  pointer-events: auto;
+
+  &:hover {
+    box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary, #2e6ff2);
+    outline-offset: 2px;
+  }
+}
+
+// 높이를 재기 전(첫 그리기)에는 보이지 않게 둔다
+.memoMarginPending {
+  visibility: hidden;
+}
+
+.memoMarginHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.memoMarginAuthor {
+  @include ty.text-12-sb;
+  color: var(--text, var(--surface, #121314));
+}
+
+.memoMarginDate {
+  @include ty.text-12-r;
+  color: var(--grayLv3);
+}
+
+.memoMarginText {
+  @include ty.text-12-r;
+  color: var(--grayLv4);
+  font-size: 1.3rem;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+// 메모 여백 상자의 답장 수 (MemoMargin.jsx)
+.memoMarginReplies {
+  @include ty.text-12-sb;
+  margin-top: 0.2rem;
+  color: color-mix(in srgb, rgb(161 98 7) 70%, var(--surface, #121314));
+}
+
+// AI 쓰기 상자 (AiWriteBox.jsx): 슬래시 'AI 쓰기'를 고른 줄 아래, 문서 폭 그대로
+.aiBox {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin: 0.8rem 0;
+  padding: 1.2rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--grayLv2));
+  border-radius: 1rem;
+  background-color: var(--background);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
+  color: var(--text, var(--surface));
+  font-family: "Pretendard", sans-serif;
+  font-size: 1.4rem;
+  line-height: 1.5;
+  white-space: normal;
+  cursor: default;
+}
+
+.aiHead {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--primary);
+
+  svg {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+
+  b {
+    @include ty.text-14-sb;
+    flex: 1;
+  }
+}
+
+.aiHead .aiClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 0.6rem;
+  color: var(--grayLv3);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--grayLv1);
+  }
+}
+
+.aiAsk {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+
+  textarea {
+    flex: 1;
+    min-height: 5.6rem;
+  }
+}
+
+.aiMic {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 4.4rem;
+  height: 4.4rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.8rem;
+  background-color: var(--background);
+  color: var(--grayLv4);
+  cursor: pointer;
+
+  svg {
+    width: 2.2rem;
+    height: 2.2rem;
+  }
+
+  &:hover {
+    background-color: var(--grayLv1);
+  }
+
+  &[data-listening] {
+    border-color: var(--primary);
+    background-color: color-mix(in srgb, var(--primary) 10%, var(--background));
+    color: var(--primary);
+  }
+}
+
+.aiStatus,
+.aiError {
+  @include ty.text-14-r;
+  margin: 0;
+  color: var(--grayLv4);
+}
+
+.aiError {
+  color: #b42332;
+}
+
+.aiPreview {
+  @include ty.text-14-r;
+  max-height: 32rem;
+  overflow: auto;
+  padding: 1rem 1.2rem;
+  border-radius: 0.6rem;
+  background-color: var(--grayLv1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.aiActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+// 그래프 블록 (chartPanel.js): 도구 줄 + 그래프
+.chartPanel {
+  margin-top: 0.8rem;
+  padding: 1.2rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 1rem;
+  background: var(--background);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.chartTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.8rem 1.2rem;
+  margin-bottom: 1.2rem;
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid var(--grayLv1);
+  font-size: 1.2rem;
+
+  &[hidden] {
+    display: none;
+  }
+
+  select,
+  input[type="text"] {
+    height: 3.2rem;
+    padding: 0 0.8rem;
+    border: 1px solid var(--grayLv2);
+    border-radius: 0.6rem;
+    background: var(--background);
+    color: var(--surface);
+    font: inherit;
+    font-size: 1.4rem;
+  }
+
+  input[type="text"] {
+    width: 16rem;
+  }
+}
+
+.chartField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  color: var(--grayLv3A11y);
+
+  > span {
+    font-weight: 600;
+  }
+}
+
+.chartSeries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  min-height: 3.2rem;
+  align-items: center;
+  color: var(--surface);
+  font-size: 1.4rem;
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+}
+
+.chartUpload {
+  height: 3.2rem;
+  padding: 0 1.2rem;
+  border: 1px solid var(--grayLv2);
+  border-radius: 0.6rem;
+  background: var(--background);
+  color: var(--surface);
+  font-size: 1.4rem;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--grayLv1);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.chartStatus {
+  flex-basis: 100%;
+  color: var(--grayLv3A11y);
+  font-size: 1.2rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
+// 그래프 블록의 '자료 보고 수정하기' (chartDataEditor.js): 칸마다 입력란이 있는 표. 좁은 화면에서는 가로로 굴러간다.
+// 고칠 수 있는 화면의 '자료 보고 수정하기'는 눈에 띄게 (읽기 화면의 '자료 보기'는 옅은 작은 글씨 그대로, ChartBlock.scss)
+.chartPanel :global(.chart-data[data-editing]) > summary {
+  color: var(--grayLv4);
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.chartGridBox {
+  margin-top: 0.6rem;
+
+  > .chartUpload {
+    margin-top: 0.8rem;
+  }
+}
+
+.chartGridNote {
+  margin: 0 0 0.8rem;
+  color: var(--grayLv3A11y);
+  font-size: 1.2rem;
+  line-height: 1.5;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.chartGridScroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.chartGrid {
+  // 칸마다 최소 9rem. 좁은 화면에서는 표가 넘치고 scroll 상자가 가로로 굴러간다
+  --columns: 1;
+  --end: 3.2rem;
+  min-width: calc(var(--columns) * 9rem + var(--end));
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chartGridRow {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(9rem, 1fr)) var(--end);
+
+  &:first-child .chartGridCell {
+    border-top: 1px solid var(--grayLv2);
+    background: var(--grayLv1);
+  }
+
+  .chartGridCell:first-child {
+    border-left: 1px solid var(--grayLv2);
+  }
+}
+
+.chartGridCell {
+  min-width: 0;
+  border-right: 1px solid var(--grayLv2);
+  border-bottom: 1px solid var(--grayLv2);
+
+  input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 3.2rem;
+    padding: 0 0.8rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--surface);
+    font: inherit;
+    font-size: 1.4rem;
+    outline: none;
+
+    &:focus {
+      background: var(--background);
+      box-shadow: inset 0 0 0 2px var(--primary);
+    }
+  }
+}
+
+// 줄 지우기 단추 칸은 표 바깥처럼 (테두리·바탕 없이)
+.chartGridEnd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chartGridHead {
+  display: flex;
+  align-items: center;
+
+  input {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 600;
+  }
+}
+
+.chartGridRemove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.8rem;
+  height: 3.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--grayLv3A11y);
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--surface) 8%, transparent);
+    color: var(--surface);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--primary);
+  }
+}
+
+.chartGridIcon {
+  display: block;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.chartGridActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 0.8rem;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.chartGridStarter {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  color: var(--grayLv3A11y);
+  font-size: 1.4rem;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// 인쇄·PDF에는 그래프 도구 줄과 자료 표를 고치는 단추를 넣지 않는다
+@media print {
+  .chartTools,
+  .chartGridActions,
+  .chartGridRemove,
+  .chartGridNote {
+    display: none;
+  }
+}

@@ -1,0 +1,45 @@
+// 편집기 메뉴·안내 글자 크기 (서비스 FE @styles/typography.scss와 같은 값).
+// 편집기 본체는 관리자 FE에도 복사되므로 사이트 스타일을 부르지 않고 여기서 정의한다.
+@use "sass:map";
+
+$font-weights: (
+  r: 400,
+  m: 500,
+  sb: 600,
+);
+
+$line-heights: (
+  12: 1.6rem,
+  14: 2rem,
+);
+
+@mixin text($size, $weight) {
+  color: var(--surface);
+  line-height: map.get($line-heights, $size);
+  font-size: #{$size * 0.1}rem;
+  font-weight: map.get($font-weights, $weight);
+}
+
+@mixin text-12-r {
+  @include text(12, r);
+}
+
+@mixin text-12-m {
+  @include text(12, m);
+}
+
+@mixin text-12-sb {
+  @include text(12, sb);
+}
+
+@mixin text-14-r {
+  @include text(14, r);
+}
+
+@mixin text-14-m {
+  @include text(14, m);
+}
+
+@mixin text-14-sb {
+  @include text(14, sb);
+}

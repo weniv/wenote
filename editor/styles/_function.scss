@@ -1,0 +1,94 @@
+@use "sass:map";
+@use "./var" as *;
+
+/// @param {Number} $lines - 표시할 줄 수
+@mixin ellipsis($lines: 1) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+
+  @if $lines == 1 {
+    white-space: nowrap;
+  } @else {
+    display: -webkit-box;
+    -webkit-line-clamp: $lines;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+  }
+}
+
+// ===================
+//   Media Query
+// ===================
+
+@mixin response($device) {
+  $width: map.get($breakPoint, $device);
+
+  @if $width {
+    @media (max-width: $width) {
+      @content;
+    }
+  } @else {
+    @warn "'#{$device}' is not a valid breakpoint key.";
+  }
+}
+
+@function fcSize($min-size, $max-size) {
+  $min-rem: calc($min-size / 10);
+  $max-rem: calc($max-size / 10);
+  $min-vw: 32;
+  $max-vw: 119;
+
+  @return clamp(
+    #{$min-rem}rem,
+    calc(#{$min-rem}rem + (#{$max-rem - $min-rem}) * ((100vw - #{$min-vw}rem) / #{$max-vw - $min-vw})),
+    #{$max-rem}rem
+  );
+}
+
+// ===================
+//   Custom Scrollbar
+// ===================
+
+/// 커스텀 스크롤바 스타일
+/// @param {String} $direction - 스크롤 방향 ('vertical', 'horizontal', 'both')
+/// @param {Number} $size - 스크롤바 두께 (기본값: 8px)
+@mixin custom-scrollbar($direction: "vertical", $size: 8px) {
+  @if $direction == "vertical" {
+    overflow-y: auto;
+    overflow-x: hidden;
+  } @else if $direction == "horizontal" {
+    overflow-x: auto;
+    overflow-y: hidden;
+  } @else {
+    overflow: auto;
+  }
+
+  &::-webkit-scrollbar {
+    @if $direction == "vertical" {
+      width: $size;
+    } @else if $direction == "horizontal" {
+      height: $size;
+    } @else {
+      width: $size;
+      height: $size;
+    }
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--grayLv2);
+    border-radius: $size;
+
+    &:hover {
+      background: var(--grayLv3);
+    }
+  }
+
+  // Firefox 지원
+  scrollbar-width: thin;
+  scrollbar-color: var(--grayLv2) transparent;
+}

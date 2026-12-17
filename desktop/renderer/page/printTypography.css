@@ -1,0 +1,127 @@
+/*
+ * 쪽 윤곽 화면과 내보내기(HTML·PDF)에 함께 쓰는 서식. 둘이 같아야 화면에서 본 쪽 나눔이 PDF와 같다.
+ * 위니버시티 웹 서식은 제목 크기가 창 폭에 따라 바뀐다(clamp + vw). 종이에서는 창 폭이 없으므로 pt로 고정한다.
+ *
+ * 인쇄 기준 크기 (한글 문서와 비슷한 양이 한 쪽에 들어가게): 본문 12pt·줄 간격 160%(한글 기본),
+ * 제목 1 18pt, 제목 2 14pt, 제목 3 13pt, 제목 4~6 12pt. 블록 사이는 8pt.
+ * 문서 서식(F6, docStyle.js)으로 정한 값이 이 서식보다 앞선다. 그래서 여기 규칙은 문서 서식보다 덜 구체적으로 둔다
+ * (:where로 선택자 무게를 늘리지 않는다).
+ *
+ * 교재 모드 편집기는 제목을 한 단계 내린 태그로 그리고 원래 단계를 data-level에 적는다. 미리보기·내보내기는 태그 그대로다.
+ */
+.paper-print .wmde-markdown.wmde-markdown {
+  --spacing: 8pt;
+  font-size: 12pt;
+  line-height: 1.6;
+}
+
+.paper-print .wmde-markdown.wmde-markdown :where(h1:not([data-level]), :is(h1, h2, h3, h4, h5, h6)[data-level="1"]) {
+  font-size: 18pt;
+  line-height: 1.4;
+  margin-bottom: 10pt;
+}
+
+.paper-print .wmde-markdown.wmde-markdown :where(h2:not([data-level]), :is(h1, h2, h3, h4, h5, h6)[data-level="2"]) {
+  font-size: 14pt;
+  line-height: 1.4;
+  margin-bottom: 8pt;
+}
+
+.paper-print .wmde-markdown.wmde-markdown :where(h3:not([data-level]), :is(h1, h2, h3, h4, h5, h6)[data-level="3"]) {
+  font-size: 13pt;
+  line-height: 1.4;
+  margin-bottom: 6pt;
+}
+
+.paper-print .wmde-markdown.wmde-markdown :where(:is(h4, h5, h6):not([data-level]), :is(h1, h2, h3, h4, h5, h6):is([data-level="4"], [data-level="5"], [data-level="6"])) {
+  font-size: 12pt;
+  line-height: 1.6;
+  margin-bottom: 4pt;
+}
+
+/* 제목 위 간격: 글 다음에 오는 제목만 띄운다 (제목 바로 다음 제목은 앞 제목의 아래 간격만 둔다) */
+.paper-print .wmde-markdown.wmde-markdown > :where(:not(h1, h2, h3, h4, h5, h6)) + :where(h1:not([data-level]), :is(h1, h2, h3, h4, h5, h6)[data-level="1"]) {
+  margin-top: 20pt;
+}
+
+.paper-print .wmde-markdown.wmde-markdown > :where(:not(h1, h2, h3, h4, h5, h6)) + :where(h2:not([data-level]), :is(h1, h2, h3, h4, h5, h6)[data-level="2"]) {
+  margin-top: 16pt;
+}
+
+.paper-print .wmde-markdown.wmde-markdown > :where(:not(h1, h2, h3, h4, h5, h6)) + :where(h3:not([data-level]), :is(h1, h2, h3, h4, h5, h6)[data-level="3"]) {
+  margin-top: 12pt;
+}
+
+.paper-print .wmde-markdown.wmde-markdown > :where(:not(h1, h2, h3, h4, h5, h6)) + :where(h4, h5, h6) {
+  margin-top: 10pt;
+}
+
+/* 문단 사이 */
+.paper-print .wmde-markdown.wmde-markdown :where(p + p) {
+  margin-top: 4pt;
+}
+
+/* 목록: 문단 바로 다음 목록은 문단 사이만큼만 띄우고(목록을 여는 문장과 목록을 한 덩어리로), 제목 다음은 제목의 아래 간격만,
+   그 밖의 블록 다음에는 블록 간격을 둔다 */
+.paper-print .wmde-markdown.wmde-markdown > :where(:not(p, h1, h2, h3, h4, h5, h6)) + :where(ul, ol) {
+  margin-top: var(--spacing);
+}
+
+.paper-print .wmde-markdown.wmde-markdown > p + :is(ul, ol) {
+  margin-top: 4pt;
+}
+
+/* 목록·표·코드·인용 같은 블록 다음 문단은 블록 간격만큼 띄운다. 본문 서식의 p { margin: 0 }이 블록 간격(> * + *)을 덮어
+   목록 바로 다음 문단이 목록에 붙어 있었다. 떠 있는 그림 자리표는 흐름에 없으므로 건너뛴다. */
+.paper-print .wmde-markdown.wmde-markdown > :not(p, h1, h2, h3, h4, h5, h6, .floating-image-anchor, img[data-wenote-float]) + p {
+  margin-top: var(--spacing);
+}
+
+/* 목록 아래는 마크다운 기본 서식의 16px 대신 다음 블록의 위 간격만 둔다 */
+.paper-print .wmde-markdown.wmde-markdown > :where(ul, ol) {
+  margin-bottom: 0;
+}
+
+.paper-print .wmde-markdown.wmde-markdown li + li {
+  margin-top: 2pt;
+}
+
+/* 하위 목록 (체크 목록은 글을 <div>로 한 번 더 감싼다) */
+.paper-print .wmde-markdown.wmde-markdown li > :is(ul, ol),
+.paper-print .wmde-markdown.wmde-markdown li > div > :is(ul, ol) {
+  margin-top: 2pt !important;
+}
+
+.paper-print .wmde-markdown.wmde-markdown > :where(:not(h1, h2, h3, h4, h5, h6)) + :where(blockquote) {
+  margin-top: var(--spacing);
+}
+
+.paper-print .wmde-markdown.wmde-markdown blockquote {
+  margin-bottom: var(--spacing);
+}
+
+/* 코드: 본문(12pt)보다 한 단계 작게. 글 안 코드는 본문과 어울리게 조금만 줄인다. */
+.paper-print .wmde-markdown.wmde-markdown :is(pre, code) {
+  font-size: 10pt !important;
+}
+
+.paper-print .wmde-markdown.wmde-markdown :not(pre) > code {
+  font-size: 11pt !important;
+}
+
+/* 편집기는 표를 .tableWrapper로 감싼다. 감싸지 않은 표(내보내기·미리보기)도 같은 여백을 준다. */
+.paper-print .wmde-markdown.wmde-markdown :is(.tableWrapper, .mdTableWrap),
+.paper-print .wmde-markdown.wmde-markdown > table {
+  margin: 10pt 0;
+}
+
+/* 원문 블록(편집 화면에서 원문 그대로 지키는 블록)은 안의 내용을 한 겹 더 감싸 그린다. 감싼 틀이 본문 블록으로서
+   위·아래 간격을 받으므로, 안쪽 첫·끝 블록의 바깥 여백은 없앤다. 두면 감싼 틀 밖으로 겹쳐 나와
+   (제목 다음 목록이면 24px) 내보낸 PDF보다 아래로 밀리고 쪽 나눔이 달라진다. */
+.paper-print .wmde-markdown.wmde-markdown .book-markdown:not(.ProseMirror) > :first-child {
+  margin-top: 0;
+}
+
+.paper-print .wmde-markdown.wmde-markdown .book-markdown:not(.ProseMirror) > :last-child {
+  margin-bottom: 0;
+}

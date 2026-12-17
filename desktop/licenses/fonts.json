@@ -1,0 +1,142 @@
+[
+  {
+    "file": "NanumBarunGothic.otf",
+    "family": "NanumBarunGothicOTF",
+    "version": "Version 1.001 2013 initial release",
+    "copyright": "Copyright © 2013 NHN Corporation. All rights reserved. Font designed by FONTRIX Inc.",
+    "license": "OFL-1.1",
+    "sha256": "a0a3d5a634330f5e29317bb7cbd1e3bb5ab2a48ba250ec2f267a1a5f9f76797b",
+    "source": "https://hangeul.naver.com/font",
+    "provenance": "Unmodified installed font copy; per-user Windows Fonts"
+  },
+  {
+    "file": "NanumBarunGothicBold.otf",
+    "family": "NanumBarunGothicOTF",
+    "version": "Version 1.001 2013 initial release",
+    "copyright": "Copyright © 2013 NHN Corporation. All rights reserved. Font designed by FONTRIX Inc.",
+    "license": "OFL-1.1",
+    "sha256": "3fb03ec3f6c966e8945868485c6cbc8acef190de98a198f6b95b9b0afae7d2af",
+    "source": "https://hangeul.naver.com/font",
+    "provenance": "Unmodified installed font copy; per-user Windows Fonts"
+  },
+  {
+    "file": "NanumGothic.otf",
+    "family": "NanumGothicOTF",
+    "version": "Version 3.021;PS 1;hotconv 16.6.51;makeotf.lib2.5.65220",
+    "copyright": "Copyright © 2011 NHN Corporation. All rights reserved. Font designed by Sandoll Communications Inc.",
+    "license": "OFL-1.1",
+    "sha256": "7bdf5d68debc8d1c3e682b61410f7c469a707352fc3f784e4da23f1f12370b89",
+    "source": "https://hangeul.naver.com/font",
+    "provenance": "Unmodified installed font copy; per-user Windows Fonts"
+  },
+  {
+    "file": "NanumGothicBold.otf",
+    "family": "NanumGothicOTF",
+    "version": "Version 3.021;PS 1;hotconv 16.6.51;makeotf.lib2.5.65220",
+    "copyright": "Copyright © 2011 NHN Corporation. All rights reserved. Font designed by Sandoll Communications Inc.",
+    "license": "OFL-1.1",
+    "sha256": "a2b76c0968c5b66a0e4474a83ba8b84c294d8bf0c61f68cff2eaa34851fbb270",
+    "source": "https://hangeul.naver.com/font",
+    "provenance": "Unmodified installed font copy; per-user Windows Fonts"
+  },
+  {
+    "file": "NotoSansKR-VF.ttf",
+    "family": "Noto Sans KR",
+    "version": "Version 2.04;241114210130;non-release",
+    "copyright": "© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.",
+    "license": "OFL-1.1",
+    "sha256": "018174e8cdd366aff67c8d366c7dc806a7babbe7f2819fc23b00d59f7b8353d0",
+    "source": "https://github.com/notofonts/noto-cjk",
+    "provenance": "Unmodified installed font copy; Windows Fonts"
+  },
+  {
+    "file": "NanumMyeongjo-Regular.ttf",
+    "family": "NanumMyeongjo",
+    "version": "Version 2.032;PS 1;hotconv 1.0.56;makeotf.lib2.0.21325",
+    "copyright": "Copyright © 2010 NHN Corporation. All rights reserved. Font designed by FONTRIX.",
+    "license": "OFL-1.1",
+    "sha256": "7ed9e8653a8ed04285d51dc343ffea6eb3d9c73afc27383ea8929ee4ffd03205",
+    "source": "https://github.com/google/fonts/tree/main/ofl/nanummyeongjo",
+    "provenance": "Unmodified official release; google/fonts ofl/nanummyeongjo"
+  },
+  {
+    "file": "NanumMyeongjo-Bold.ttf",
+    "family": "NanumMyeongjo",
+    "version": "Version 2.032;PS 1;hotconv 1.0.56;makeotf.lib2.0.21325",
+    "copyright": "Copyright © 2010 NHN Corporation. All rights reserved. Font designed by FONTRIX.",
+    "license": "OFL-1.1",
+    "sha256": "bc9ed8e60d93fe6db054b8fb988481b625f2eef8cb2317ad0e9834681b8fe3f3",
+    "source": "https://github.com/google/fonts/tree/main/ofl/nanummyeongjo",
+    "provenance": "Unmodified official release; google/fonts ofl/nanummyeongjo"
+  },
+  {
+    "file": "RIDIBatang.otf",
+    "family": "RIDIBatang",
+    "version": "Version 1.0.1 Build 20191001;hotconv 1.0.109;makeotfexe 2.5.65596",
+    "copyright": "Copyright © 2019 RIDI & Sandoll. All rights reserved. Font designed by Sandoll Inc.",
+    "license": "OFL-1.1",
+    "sha256": "f13a49c0815d254ac15e392953a0b056613dec08ceb378e54eeed14c4fda9a54",
+    "source": "https://ridicorp.com/ridibatang/",
+    "provenance": "Unmodified official release; RIDI download"
+  },
+  {
+    "file": "NanumSquareNeo-bRg.ttf",
+    "family": "NanumSquare Neo Regular",
+    "version": "Version 1.000",
+    "copyright": "Copyright © 2022 NAVER Corp. All rights reserved. Font Designed by Sandoll Inc.",
+    "license": "OFL-1.1",
+    "sha256": "864de849b9d0af7efbd9e855044f5ab3bbf44cc88ddff6b9873ee830b9d3a61f",
+    "source": "https://campaign.naver.com/nanumsquare_neo/",
+    "provenance": "Unmodified official release; NaverNanumSquareNeo.zip (TTF folder)"
+  },
+  {
+    "file": "NanumSquareNeo-cBd.ttf",
+    "family": "NanumSquare Neo Bold",
+    "version": "Version 1.000",
+    "copyright": "Copyright © 2022 NAVER Corp. All rights reserved. Font Designed by Sandoll Inc.",
+    "license": "OFL-1.1",
+    "sha256": "4749fa5691157cf56a59d297b45e88894a646846048018cd7a4117ffb2869767",
+    "source": "https://campaign.naver.com/nanumsquare_neo/",
+    "provenance": "Unmodified official release; NaverNanumSquareNeo.zip (TTF folder)"
+  },
+  {
+    "file": "Paperlogy-4Regular.ttf",
+    "family": "Paperlogy",
+    "version": "Version 1.001",
+    "copyright": "Copyright © 2024 PT&",
+    "license": "OFL-1.1",
+    "sha256": "05e1021e3de620dddc97875342e2be1a94c5f8e9b9f792bd16c4c1d0085343b3",
+    "source": "https://freesentation.blog/paperlogyfont",
+    "provenance": "Unmodified official release; Paperlogy-1.001.zip"
+  },
+  {
+    "file": "Paperlogy-7Bold.ttf",
+    "family": "Paperlogy",
+    "version": "Version 1.001",
+    "copyright": "Copyright © 2024 PT&",
+    "license": "OFL-1.1",
+    "sha256": "7effb892621474e9c2a9112f482eb87dd25b65a470e5ae5971be5a68d89ad89b",
+    "source": "https://freesentation.blog/paperlogyfont",
+    "provenance": "Unmodified official release; Paperlogy-1.001.zip"
+  },
+  {
+    "file": "NanumPenScript-Regular.ttf",
+    "family": "Nanum Pen",
+    "version": "Version 1.10",
+    "copyright": "Copyright © 2010 NHN Corporation. All rights reserved. Font designed by Sandoll Communications Inc.",
+    "license": "OFL-1.1",
+    "sha256": "6f0d1ab29c7894010dc88831fb7a0a51edb79136e450344183de5b1a8b52bd43",
+    "source": "https://github.com/google/fonts/tree/main/ofl/nanumpenscript",
+    "provenance": "Unmodified official release; google/fonts ofl/nanumpenscript"
+  },
+  {
+    "file": "D2Coding-Regular.ttf",
+    "family": "D2Coding",
+    "version": "Version 1.3.2; Build 20180524",
+    "copyright": "Copyright (c) 2015-2016 NHN Corporation. All rights reserved. Font designed by FONTRIX Inc.",
+    "license": "OFL-1.1",
+    "sha256": "8b1b23e5de4dff652fb0b938528150d2f531edfda281d3944618b655711aba84",
+    "source": "https://github.com/naver/d2codingfont/releases/tag/VER1.3.2",
+    "provenance": "Unmodified official release VER1.3.2; renamed from D2Coding-Ver1.3.2-20180524.ttf"
+  }
+]
