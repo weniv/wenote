@@ -17,7 +17,10 @@ test("파일 이름이 200~240자여도 저장하고 다시 열면 같은 글이
   const dir = tempDir();
   try {
     for (const length of [150, 200, 215, 240]) {
-      const file = path.join(dir, `${"가".repeat(40)}${"a".repeat(length - 43)}.md`);
+      const name = `${"가".repeat(40)}${"a".repeat(length - 43)}.md`;
+      // Windows는 이름을 글자(UTF-16) 255개까지, Linux·macOS는 UTF-8 255바이트까지 받는다. 운영체제가 못 만드는 이름은 건너뛴다.
+      if (process.platform !== "win32" && Buffer.byteLength(name) > 255) continue;
+      const file = path.join(dir, name);
       await writeTextFile(file, `내용 ${length}\n`, format);
       assert.equal((await readTextFile(file)).content, `내용 ${length}\n`);
       await writeTextFile(file, `고침 ${length}\n`, format);

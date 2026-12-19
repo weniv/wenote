@@ -38,7 +38,7 @@ test("T3: swap 저장에서도 읽기 전용 파일은 덮어쓰지 않는다", 
     const file = path.join(dir, "a.md");
     fs.writeFileSync(file, "처음\n");
     fs.chmodSync(file, 0o444);
-    await assert.rejects(writeTextFile(file, "둘째\n", { eol: "\n", bom: false, encoding: "utf8" }), (error) => error.code === "EPERM");
+    await assert.rejects(writeTextFile(file, "둘째\n", { eol: "\n", bom: false, encoding: "utf8" }), (error) => error.code === "EPERM" || error.code === "EACCES"); // Windows는 EPERM, macOS·Linux는 EACCES
     assert.equal(fs.readFileSync(file, "utf8"), "처음\n");
   } finally {
     if (before === undefined) delete process.env.WENOTE_REPLACE_MODE;
