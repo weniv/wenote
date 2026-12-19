@@ -116,11 +116,31 @@ const canonicalNesting = (node) => {
   return sorted.reduceRight((children, wrapper) => [{ ...wrapper, children }], chain.at(-1).children)[0];
 };
 
+// <strong>·<em>·<del>은 편집기가 굵게·기울임·취소선으로 읽는다. 쓸 때는 기호가 서식으로 읽히는 곳이면 ** * ~~ 로 쓰므로
+// (문장부호로 시작하는 서식 앞에 글자가 붙은 곳만 태그, editorExtensions.js tagUnflankedEmphasis) 뜻을 견줄 때는 같은 서식 노드로 본다.
+const EMPHASIS_HTML_TYPES = { strong: "strong", em: "emphasis", del: "delete" };
+const emphasisFromHtml = (children) => {
+  if (!children.some((child) => child?.type === "html" && /^<(?:strong|em|del)>$/.test(child.value))) return children;
+  const out = [];
+  for (let index = 0; index < children.length; index += 1) {
+    const child = children[index];
+    const tag = child?.type === "html" ? /^<(strong|em|del)>$/.exec(child.value)?.[1] : null;
+    const close = tag ? children.findIndex((other, at) => at > index && other?.type === "html" && other.value === `</${tag}>`) : -1;
+    if (close < 0) {
+      out.push(child);
+      continue;
+    }
+    out.push({ type: EMPHASIS_HTML_TYPES[tag], children: emphasisFromHtml(children.slice(index + 1, close)) });
+    index = close;
+  }
+  return out;
+};
+
 const stripPositions = (node) =>
   JSON.stringify(node, (key, value) => {
     if (key === "position") return undefined;
     if (!Array.isArray(value?.children)) return value;
-    const nested = canonicalNesting(value);
+    const nested = canonicalNesting({ ...value, children: emphasisFromHtml(value.children) });
     const normalized = nested.children.some((child) => child?.type === "textDirective") ? plainDirectivesToText(nested) : nested;
     return normalized.type === "table" ? normalizeTableRows(normalized) : normalized;
   });
@@ -627,7 +647,40 @@ const serializeEditedBlock = (node, blockIndex, manager, baseline) => {
   if (isSameMarkdown(ours, theirs, manager)) return ours;
   if (base == null) return theirs;
   const accept = (merged) => isSameMarkdown(merged, theirs, manager);
-  return (node.type === "table" && mergeTableRows(base, ours, theirs, accept)) || mergeSpelling(base, ours, theirs, accept) || theirs;
+  return (
+    (node.type === "table" && mergeTableRows(base, ours, theirs, accept)) ||
+    mergeSpelling(base, ours, theirs, accept) ||
+    (node.type === "list" && mergeListItems(base, ours, theirs, manager)) ||
+    theirs
+  );
+};
+
+// 목록의 맨 앞 칸에서 시작하는 항목 줄 (들여 쓴 하위 항목은 위 항목에 속한다)
+const LIST_ITEM_START = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)/;
+const splitListItems = (text) => {
+  const chunks = [];
+  for (const line of text.split(/(?<=\n)/)) {
+    if (!chunks.length || LIST_ITEM_START.test(line)) chunks.push(line);
+    else chunks[chunks.length - 1] += line;
+  }
+  return chunks;
+};
+
+/**
+ * 목록 전체를 한꺼번에 원래 표기로 맞추지 못할 때(고친 항목의 표기가 이웃과 얽힘) 항목마다 따로 맞춘다.
+ * 고치지 않은 항목은 원래 표기 그대로, 고친 항목은 맞추지 못하면 그 항목만 변환기 표기를 쓴다.
+ * 항목 수가 셋 다 같지 않거나 이은 결과의 뜻이 변환기가 쓴 것과 다르면 null.
+ */
+const mergeListItems = (base, ours, theirs, manager) => {
+  const [baseItems, oursItems, theirsItems] = [base, ours, theirs].map(splitListItems);
+  if (baseItems.length < 2 || baseItems.length !== oursItems.length || baseItems.length !== theirsItems.length) return null;
+  const merged = theirsItems.map((theirsItem, index) => {
+    if (baseItems[index] === theirsItem) return oursItems[index];
+    const accept = (candidate) => isSameMarkdown(candidate, theirsItem, manager);
+    return mergeSpelling(baseItems[index], oursItems[index], theirsItem, accept) || theirsItem;
+  });
+  const joined = merged.join("");
+  return isSameMarkdown(joined, theirs, manager) ? joined : null;
 };
 
 // 이보다 긴 문서는 고친 블록 둘레만 다시 읽어 뜻을 견준다. 입력을 멈출 때마다(ContentEditor) 문서 전체를
@@ -696,12 +749,17 @@ export const editorDocToMarkdown = (editorDoc, manager, baseline = null) => {
   );
   // 고친 블록 하나가 원래 자리를 그대로 차지한 경우(앞뒤 블록이 원래 순서) 그 자리의 원래 공백을 쓰도록 위치를 추론한다
   const last = doc.content.length - 1;
-  const positions = matched.map((value, index) => {
-    if (value != null) return value;
-    const before = index > 0 ? matched[index - 1] : -1;
-    const after = index < last ? matched[index + 1] : baseline.lastIndex + 1;
-    return before != null && after != null && after === before + 2 ? before + 1 : null;
-  });
+  // 이어진 고친 블록(짝 없는 블록의 연속)도 앞뒤 짝 사이의 원래 블록 수와 같으면 순서대로 원래 자리로 짝짓는다
+  const positions = matched.slice();
+  for (let from = 0; from <= last; from += 1) {
+    if (matched[from] != null) continue;
+    let to = from;
+    while (to < last && matched[to + 1] == null) to += 1;
+    const before = from > 0 ? matched[from - 1] : -1;
+    const after = to < last ? matched[to + 1] : baseline.lastIndex + 1;
+    if (after - before - 1 === to - from + 1) for (let index = from; index <= to; index += 1) positions[index] = before + 1 + (index - from);
+    from = to;
+  }
   // 바로 이어진 같은 종류 목록은 기호를 바꿔 쓴다 (listRuns.js). 고친 블록도 앞 블록에 맞춰 써야 한다.
   const nodes = separateAdjacentLists(doc.content);
   const pieces = [];

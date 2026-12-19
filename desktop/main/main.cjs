@@ -11,11 +11,13 @@ const path = require("node:path");
 const { fileURLToPath, pathToFileURL } = require("node:url");
 const { buildMenu } = require("./menu.cjs");
 const { createSettings } = require("./settings.cjs");
+const { beginSave, endSave, shouldDefer, clearMissing } = require("./saveGuard.cjs");
 const { documentKind, isDocumentPath, kindExtension, newDocumentContent, readTextFile, untitledIdFor, untitledKind, writeTextFile } = require("./textFile.cjs");
 const { copyDocumentImages, isDocumentAssetPath, saveDocumentImage } = require("./images.cjs");
 const { inlineLocalAssets, printDocument, renderPdf } = require("./exporter.cjs");
 const { createDraftStore } = require("./drafts.cjs");
 const { createPage, createSubpage } = require("./subpages.cjs");
+const { errorReason } = require("./errorText.cjs");
 const { attachContextMenu, sendPlainPaste } = require("./contextMenu.cjs");
 const { listFolder, searchFolder } = require("./folderTree.cjs");
 const { MIN_DOCUMENT_WIDTH, clampSidebarWidth, isNarrowWindow, sidebarLayout, sidebarMode } = require("./sidebarLayout.cjs");
@@ -254,16 +256,25 @@ const unwatchDocument = (state) => {
 const checkExternalChange = async (state) => {
   const { contents, filePath } = state;
   if (contents.isDestroyed() || !filePath) return;
+  const later = () => {
+    clearTimeout(state.watchTimer);
+    state.watchTimer = setTimeout(() => checkExternalChange(state), WATCH_DELAY);
+  };
+  // 저장하는 동안(바꿔 넣는 틈에 파일이 잠깐 없어 보인다)은 확인을 미룬다
+  if (shouldDefer(state)) return later();
   let doc;
   try {
     doc = await loadDocument(filePath);
   } catch (error) {
     if (error.code !== "ENOENT" || state.missingNotified) return;
+    if (shouldDefer(state, { missing: true })) return later();
     state.missingNotified = true;
     contents.send("doc:external", { message: `'${path.basename(filePath)}' 파일이 지워졌거나 옮겨졌어요. 저장하면 이 자리에 다시 만들어요.` });
     return;
   }
   state.missingNotified = false;
+  clearMissing(state);
+  if (state.saving > 0) return later();
   // 내 저장이거나 내용이 같으면(동기화 프로그램이 시각만 바꿈) 그대로 둔다
   if (state.filePath !== filePath || doc.content === state.diskContent) {
     state.mtimeMs = doc.mtimeMs;
@@ -1683,16 +1694,19 @@ ipcMain.handle("doc:save", async (event, { content, saveAs, auto = false }) => {
     }
   }
   let written;
+  beginSave(state);
   try {
     written = await writeTextFile(target, content, state.format);
   } catch (error) {
-    return { error: `저장하지 못했어요. ${error.code === "EACCES" || error.code === "EPERM" ? "이 위치에 쓸 권한이 없어요." : error.message}` };
+    endSave(state);
+    return { error: `저장하지 못했어요. ${errorReason(error)}` };
   }
   const moved = !samePath(target, state.filePath);
   // 다른 폴더로 저장했으면 문서 옆 그림(images/…)도 함께 복사해 새 문서에서도 보이게 한다
   const copiedImages =
-    moved && state.filePath ? await copyDocumentImages(content, path.dirname(state.filePath), path.dirname(target)) : 0;
+    moved && state.filePath ? await copyDocumentImages(content, path.dirname(state.filePath), path.dirname(target)).catch((error) => { endSave(state); throw error; }) : 0;
   Object.assign(state, { filePath: target, name: null, dirty: false, mtimeMs: written.mtimeMs, diskContent: content.replace(/\r\n/g, "\n") });
+  endSave(state);
   if (moved) {
     state.missingNotified = false;
     state.externalNotified = null;
@@ -1712,7 +1726,7 @@ ipcMain.handle("image:save", async (event, image) => {
   try {
     return { src: await saveDocumentImage(state.filePath, image) };
   } catch (error) {
-    return { error: `이미지를 저장하지 못했어요. ${error.message}` };
+    return { error: `이미지를 저장하지 못했어요. ${errorReason(error)}` };
   }
 });
 
@@ -1725,7 +1739,7 @@ ipcMain.handle("doc:create-subpage", async (event, title) => {
     const { filePath, href, title: name } = await createSubpage(state.filePath, title);
     return { filePath, href, title: name };
   } catch (error) {
-    return { error: `하위 문서를 만들지 못했어요. ${error.code === "EACCES" || error.code === "EPERM" ? "이 위치에 쓸 권한이 없어요." : error.message}` };
+    return { error: `하위 문서를 만들지 못했어요. ${errorReason(error)}` };
   }
 });
 
@@ -1776,7 +1790,7 @@ ipcMain.handle("doc:export", async (event, { format, html, fontCss, pageSetup })
       await fs.promises.writeFile(result.filePath, pdf);
     }
   } catch (error) {
-    return { error: `내보내지 못했어요. ${error.message}` };
+    return { error: `내보내지 못했어요. ${errorReason(error)}` };
   }
   return { filePath: result.filePath };
 });
@@ -1793,7 +1807,7 @@ ipcMain.handle("doc:print", async (event, { html, fontCss, pageSetup }) => {
     const toPdf = !app.isPackaged ? process.env.WENOTE_PRINT_TO_PDF : undefined;
     return await printDocument(single, { baseUrl: baseDir && assetBaseUrl(baseDir), fontCss, page: pageSetup, title, toPdf });
   } catch (error) {
-    return { error: `인쇄하지 못했어요. ${error.message}` };
+    return { error: `인쇄하지 못했어요. ${errorReason(error)}` };
   }
 });
 
@@ -1962,7 +1976,7 @@ ipcMain.handle("folder:new-document", async (event, { dir, title } = {}) => {
     await openPaths([filePath], state);
     return { filePath };
   } catch (error) {
-    return { error: `새 문서를 만들지 못했어요. ${error.code === "EACCES" || error.code === "EPERM" ? "이 폴더에 쓸 권한이 없어요." : error.message}` };
+    return { error: `새 문서를 만들지 못했어요. ${errorReason(error, { place: "이 폴더" })}` };
   }
 });
 
@@ -1984,7 +1998,7 @@ ipcMain.handle("folder:new-folder", async (event, { dir, name } = {}) => {
     notifyFilesChanged();
     return { dirPath, name: path.basename(dirPath) };
   } catch (error) {
-    return { error: `폴더를 만들지 못했어요. ${error.code === "EACCES" || error.code === "EPERM" ? "이 폴더에 쓸 권한이 없어요." : error.message}` };
+    return { error: `폴더를 만들지 못했어요. ${errorReason(error, { place: "이 폴더" })}` };
   }
 });
 
@@ -2028,7 +2042,7 @@ ipcMain.handle("folder:delete-apply", async (_event, token) => {
     await shell.trashItem(plan.path);
   } catch (error) {
     affected.forEach(watchDocument);
-    return { error: `휴지통으로 보내지 못했어요. ${error.message}` };
+    return { error: `휴지통으로 보내지 못했어요. ${errorReason(error)}` };
   }
   settings.set("recentFiles", (settings.get("recentFiles") || []).filter((filePath) => !samePath(filePath, plan.path) && !(plan.kind === "folder" && isInside(plan.path, filePath))));
   refreshMenu();

@@ -34,8 +34,18 @@ const serve = async (url) => {
   const shells = clients.filter((client) => client.frameType === "top-level");
   try {
     const answer = await Promise.any(shells.map((client) => ask(client, { shellId, path: filePath })));
+    const contentType = answer.contentType || "application/octet-stream";
+    // 스크립트가 돌 수 있는 형식(svg·html·xml·알 수 없는 형식)에만 막는다. PDF·영상·음악·그림은 새 탭 뷰어가 sandbox CSP에서 안 열릴 수 있어 건드리지 않는다.
+    const risky = !/^(?:image\/(?:png|jpe?g|gif|webp|avif|bmp|x-icon)|application\/pdf|video\/|audio\/)/i.test(contentType);
     return new Response(answer.bytes, {
-      headers: { "Content-Type": answer.contentType || "application/octet-stream", "Cache-Control": "no-store" },
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "no-store",
+        ...(risky ? { "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:" } : {}),
+        // 문서 옆 .svg 링크를 새 탭으로 열어도 그 안의 스크립트가 wenote 출처에서 돌지 않게 한다 (nginx의 CSP는 서비스 워커가 만든 응답에 붙지 않는다).
+        // 그림·글꼴·스타일로 불러 쓰는 데에는 영향이 없다.
+        "X-Content-Type-Options": "nosniff",
+      },
     });
   } catch {
     return new Response("없음", { status: 404, headers: { "Cache-Control": "no-store" } });

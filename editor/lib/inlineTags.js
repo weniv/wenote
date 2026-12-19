@@ -6,7 +6,7 @@
 import { Extension, Mark, mergeAttributes } from "@tiptap/core";
 
 /** 편집기가 읽고 쓰는 태그 (markdownBlocks.js가 원문 블록으로 둘지 정할 때 쓴다) */
-export const INLINE_TAG_HTML = /^<\/?(?:kbd|sub|sup|mark)>$/;
+export const INLINE_TAG_HTML = /^<\/?(?:kbd|sub|sup|mark|strong|em|del)>$/;
 
 const createTagMark = ({ name, tag, inclusive = true, shortcut = null, command }) =>
   Mark.create({

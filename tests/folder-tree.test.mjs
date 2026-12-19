@@ -128,3 +128,16 @@ test("폴더에서 찾기: 새로 찾기 시작하면 앞 찾기는 멈춘다", 
   const result = await searchFolder(root, "문서", readTextFile, { shouldStop: () => true });
   assert.equal(result.cancelled, true);
 });
+
+test("폴더에서 찾기: HTML에 잘못된 문자 참조(&#99999999;)가 있어도 찾기 전체가 실패하지 않는다", async () => {
+  const { searchFolder } = require("../desktop/main/folderTree.cjs");
+  const { readTextFile } = require("../desktop/main/textFile.cjs");
+  const root = makeTree(["a.html", "b.md"]);
+  fs.writeFileSync(path.join(root, "a.html"), "<p>깨진 &#99999999; 참조 &#xD800; 와 &#x41; 데모</p>\n");
+  fs.writeFileSync(path.join(root, "b.md"), "데모 문서\n");
+  const { results } = await searchFolder(root, "데모", readTextFile);
+  assert.deepEqual(results.map((result) => result.name).sort(), ["a.html", "b.md"]);
+  const html = results.find((result) => result.name === "a.html");
+  assert.match(html.lines[0].text, /&#99999999;/);
+  assert.match(html.lines[0].text, /와 A 데모/);
+});

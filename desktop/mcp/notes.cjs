@@ -188,24 +188,43 @@ const insertionLine = (lines, afterText) => {
 
 /**
  * 긴 문서는 from 줄부터 READ_LIMIT 글자 안쪽까지 줄 단위로 자르고, 이어 읽을 줄을 알려 준다. 다 들어가면 원문 그대로.
+ * 한 줄이 한도보다 길면 그 줄의 앞부분만 주고, 나머지는 from_char(그 줄 안의 글자 위치)로 이어 읽게 알려 준다.
  * @param {string} content
  * @param {number} [from] 1부터 세는 줄 번호
+ * @param {number} [fromChar] from 줄 안에서 읽기 시작할 글자 위치 (0부터)
  */
-const pageOf = (content, from = 1) => {
+const isHighSurrogate = (code) => code >= 0xd800 && code <= 0xdbff;
+const isLowSurrogate = (code) => code >= 0xdc00 && code <= 0xdfff;
+const pageOf = (content, from = 1, fromChar = 0) => {
   const start = Number.isInteger(from) && from > 1 ? from : 1;
-  if (start === 1 && content.length <= READ_LIMIT) return content;
+  let offset = Number.isInteger(fromChar) && fromChar > 0 ? fromChar : 0;
+  if (start === 1 && !offset && content.length <= READ_LIMIT) return content;
   const lines = content.split("\n");
   if (start > lines.length) throw new NoteError(`문서가 ${lines.length}줄이에요. from_line을 ${lines.length} 이하로 주세요.`);
+  if (offset && offset >= lines[start - 1].length) throw new NoteError(`${start}번째 줄은 ${lines[start - 1].length}자예요. from_char를 그보다 작게 주세요.`);
+  // 이모지(서로게이트 쌍) 가운데서 읽기 시작하지 않는다
+  if (offset && isLowSurrogate(lines[start - 1].charCodeAt(offset)) && isHighSurrogate(lines[start - 1].charCodeAt(offset - 1))) offset -= 1;
   const taken = [];
   let size = 0;
   let cut = false;
+  // 한 줄이 한도보다 길어 앞부분만 준 뒤, 그 줄에서 이어 읽을 글자 위치 (남은 것이 없으면 null)
+  let resumeChar = null;
   for (let index = start - 1; index < lines.length; index += 1) {
-    const line = lines[index];
+    const line = index === start - 1 && offset ? lines[index].slice(offset) : lines[index];
     if (size + line.length + 1 > READ_LIMIT) {
       // 한 줄이 한도보다 길면 그 줄의 앞부분이라도 준다
       if (!taken.length) {
-        taken.push(`${line.slice(0, READ_LIMIT)}… (이 줄은 ${line.length.toLocaleString("en-US")}자라 앞부분만)`);
-        cut = true;
+        let shown = Math.min(line.length, READ_LIMIT);
+        // 자르는 자리가 이모지 가운데면 한 글자 덜 준다 (이어 읽을 위치도 같다)
+        if (shown < line.length && isHighSurrogate(line.charCodeAt(shown - 1))) shown -= 1;
+        if (!offset && shown >= lines[index].length) {
+          // 줄 길이가 한도와 딱 같으면 잘린 게 아니라 줄 전체다
+          taken.push(line);
+        } else {
+          taken.push(`${line.slice(0, shown)}… (이 줄은 ${lines[index].length.toLocaleString("en-US")}자 중 ${(offset + 1).toLocaleString("en-US")}~${(offset + shown).toLocaleString("en-US")}번째 글자만)`);
+          cut = true;
+          if (offset + shown < lines[index].length) resumeChar = offset + shown;
+        }
       }
       break;
     }
@@ -213,8 +232,13 @@ const pageOf = (content, from = 1) => {
     size += line.length + 1;
   }
   const end = start + taken.length - 1;
-  if (start === 1 && end >= lines.length && !cut) return content;
-  const more = end < lines.length ? ` 이어 읽으려면 from_line: ${end + 1}` : "";
+  if (start === 1 && !offset && end >= lines.length && !cut) return content;
+  const more =
+    resumeChar !== null
+      ? ` 이 줄의 나머지는 from_line: ${end}, from_char: ${resumeChar}로 이어 읽으세요.`
+      : end < lines.length
+        ? ` 이어 읽으려면 from_line: ${end + 1}`
+        : "";
   return `(${start}~${end}줄 / 전체 ${lines.length}줄.${more})\n\n${taken.join("\n")}`;
 };
 
@@ -384,6 +408,17 @@ const createNotes = ({ userDataDir }) => {
   /** 찾기·목록 대상: 노트 폴더(또는 고른 폴더)의 문서 + 열린 문서 */
   const documentsIn = (folder) => {
     const roots = folder ? [resolve(folder, { document: false })] : folders();
+    // 파일 경로를 folder로 주면 문서가 0개라고 답하지 말고 알려 준다 (AI가 "문서 없음"으로 잘못 판단하지 않게)
+    if (folder) {
+      let stat = null;
+      try {
+        stat = fs.statSync(roots[0]);
+      } catch {
+        // 아래에서 알린다
+      }
+      if (!stat) throw new NoteError(`'${roots[0]}' 폴더가 없어요.`);
+      if (!stat.isDirectory()) throw new NoteError(`'${roots[0]}'은(는) 폴더가 아니에요. 문서는 read_note로 읽으세요.`);
+    }
     const seen = new Set();
     const files = [];
     const add = (filePath) => {
@@ -432,13 +467,13 @@ const createNotes = ({ userDataDir }) => {
         .join("\n");
     },
 
-    read_note: async ({ path: input, from_line: fromLine }) => {
+    read_note: async ({ path: input, from_line: fromLine, from_char: fromChar }) => {
       const filePath = resolve(input);
       const { content } = await read(filePath);
       const note = openDocumentOf(filePath)?.dirty
         ? "(wenote에서 이 문서를 고치는 중이고 아직 저장하지 않았어요. 아래는 디스크에 저장된 내용이에요.)\n\n"
         : "";
-      return `${note}${pageOf(content, fromLine)}`;
+      return `${note}${pageOf(content, fromLine, fromChar)}`;
     },
 
     search_notes: async ({ query, folder }) => {

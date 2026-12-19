@@ -177,6 +177,8 @@ export const createMenuBar = (bar) => {
   let openIndex = -1;
   let popup = null;
   let subPopup = null;
+  // 열린 하위 메뉴를 연 항목 (ArrowLeft로 닫으면 초점을 돌려준다)
+  let subOwner = null;
 
   const closeSub = () => {
     subPopup?.remove();
@@ -238,6 +240,7 @@ export const createMenuBar = (bar) => {
         button.setAttribute("aria-haspopup", "menu");
         const showSub = () => {
           closeSub();
+          subOwner = button;
           subPopup = renderItems(item.submenu, onPick);
           subPopup.classList.add("is-sub");
           document.body.append(subPopup);
@@ -248,7 +251,11 @@ export const createMenuBar = (bar) => {
           subPopup.style.top = `${Math.max(4, Math.min(rect.top - 5, window.innerHeight - subPopup.offsetHeight - 4))}px`;
         };
         button.addEventListener("mouseenter", showSub);
-        button.addEventListener("click", showSub);
+        button.addEventListener("click", (event) => {
+          showSub();
+          // 키보드(Enter·Space)로 열었으면 첫 항목으로 초점을 옮긴다
+          if (event.detail === 0) subPopup?.querySelector(".menubar-entry:not(:disabled)")?.focus({ preventScroll: true });
+        });
       } else {
         button.addEventListener("mouseenter", () => {
           if (list === popup) closeSub();
@@ -304,6 +311,14 @@ export const createMenuBar = (bar) => {
         if (openIndex === index) close();
         else openMenu(index);
       });
+      // 키보드로 열기: Enter·Space·↓(·↑)로 열고 첫 항목에 초점을 둔다
+      button.addEventListener("keydown", (event) => {
+        if (!["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (openIndex === index && event.key !== "ArrowDown" && event.key !== "ArrowUp") close();
+        else openMenu(index);
+      });
       button.addEventListener("mouseenter", () => {
         if (openIndex >= 0 && openIndex !== index) openMenu(index);
       });
@@ -329,7 +344,16 @@ export const createMenuBar = (bar) => {
     }
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       if (subPopup && event.key === "ArrowLeft") {
+        event.preventDefault();
         closeSub();
+        subOwner?.focus({ preventScroll: true });
+        return;
+      }
+      // 하위 메뉴가 있는 항목에서 →는 그 메뉴를 연다
+      const active = document.activeElement;
+      if (event.key === "ArrowRight" && !subPopup && active?.getAttribute?.("aria-haspopup") === "menu" && popup?.contains(active)) {
+        event.preventDefault();
+        active.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
         return;
       }
       event.preventDefault();

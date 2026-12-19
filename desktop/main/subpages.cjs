@@ -66,7 +66,8 @@ const availablePagePath = async (dir, stem, ext = ".md") => {
  * @returns {Promise<{ filePath: string, href: string, title: string, link: string }>}
  */
 const createSubpage = async (parentPath, title, body = "") => {
-  const name = String(title || "").trim() || UNTITLED;
+  // 제목에 줄바꿈·탭이 있으면 위 문서의 링크 줄과 '# 제목' 줄이 쪼개지므로 공백 하나로 합친다
+  const name = String(title || "").replace(/\s+/g, " ").trim() || UNTITLED;
   const dir = subpageDir(await fs.promises.realpath(parentPath));
   await fs.promises.mkdir(dir, { recursive: true });
   const actualDir = await fs.promises.realpath(dir);
@@ -89,7 +90,7 @@ const createSubpage = async (parentPath, title, body = "") => {
  * @returns {Promise<{ filePath: string, title: string }>}
  */
 const createPage = async (dir, title) => {
-  const name = String(title || "").trim() || UNTITLED;
+  const name = String(title || "").replace(/\s+/g, " ").trim() || UNTITLED;
   const stat = await fs.promises.stat(dir);
   if (!stat.isDirectory()) throw new Error("폴더를 찾지 못했어요.");
   const filePath = await availablePagePath(dir, pageFileStem(name));

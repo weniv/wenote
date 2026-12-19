@@ -138,6 +138,43 @@ export const koreanAutolink = ({ type, defaultProtocol, validate }) =>
     },
   });
 
+/**
+ * 글자와 주소가 같던 링크(맨 주소, [주소](주소))의 글자를 고치면 주소도 그 글자로 맞춘다.
+ * 고친 글자가 아직 주소 모양일 때만 한다. 글자만 고치면 저장한 [고친 글자](옛 주소)의 주소가 옛 값으로 남았다.
+ * 글자와 주소가 다르던 링크(이름을 붙인 링크)는 건드리지 않는다.
+ */
+export const followAutolinkText = ({ type, validate }) =>
+  new Plugin({
+    key: new PluginKey("followAutolinkText"),
+    appendTransaction: (transactions, oldState, newState) => {
+      if (!transactions.some((tr) => tr.docChanged) || oldState.doc.eq(newState.doc)) return null;
+      const transform = combineTransactionSteps(oldState.doc, [...transactions]);
+      const tr = newState.tr;
+      const done = new Set();
+      for (const { oldRange } of getChangedRanges(transform)) {
+        const from = Math.max(0, oldRange.from);
+        const to = Math.min(oldState.doc.content.size, oldRange.to);
+        for (const { mark, from: oldFrom, to: oldTo } of getMarksBetween(from, to, oldState.doc)) {
+          const href = mark.attrs.href;
+          if (mark.type !== type || !href || oldState.doc.textBetween(oldFrom, oldTo) !== href) continue;
+          const start = transform.mapping.map(oldFrom, 1);
+          const end = transform.mapping.map(oldTo, -1);
+          if (start >= end || end > newState.doc.content.size) continue;
+          const spans = getMarksBetween(start, end, newState.doc).filter((item) => item.mark.type === type && item.mark.attrs.href === href);
+          if (spans.length !== 1) continue;
+          const [{ from: a, to: b }] = spans;
+          const key = `${a}:${b}`;
+          if (done.has(key)) continue;
+          done.add(key);
+          const text = newState.doc.textBetween(a, b);
+          if (!text || text === href || /\s/.test(text) || !isLink(text) || !validate(text)) continue;
+          tr.removeMark(a, b, type).addMark(a, b, type.create({ ...spans[0].mark.attrs, href: text }));
+        }
+      }
+      return tr.steps.length ? tr : null;
+    },
+  });
+
 /** Tiptap Link에서 자동 링크·붙여넣기 링크만 한글에 맞춘 것. autolink: false로 쓴다 (위 설명) */
 /** 괄호 짝이 맞지 않는 주소 (마크다운 링크 주소에 그대로 쓰면 ")"에서 끊긴다) */
 const unbalancedParens = (href) => {
@@ -203,8 +240,11 @@ export const KoreanLink = Link.extend({
 
   addProseMirrorPlugins() {
     const { protocols, defaultProtocol } = this.options;
+    const validate = (url) =>
+      this.options.isAllowedUri(url, { defaultValidate: (href) => !!isAllowedUri(href, protocols), protocols, defaultProtocol }) && this.options.shouldAutoLink(url);
     return [
       ...(this.parent?.() || []),
+      followAutolinkText({ type: this.type, validate }),
       koreanAutolink({
         type: this.type,
         defaultProtocol,

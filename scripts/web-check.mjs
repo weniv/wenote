@@ -48,6 +48,32 @@ try {
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
       assert.equal(await page.locator(".menubar[inert], .menubar-menus[inert], .frames[inert]").count(), 0, "확인창을 닫으면 편집 화면을 다시 쓴다");
+      if (mainApp) {
+        // 메뉴 막대는 키보드만으로 열고 하위 메뉴까지 갈 수 있다 (Enter·Space·↓, →·←)
+        for (const key of ["Enter", " ", "ArrowDown"]) {
+          await page.evaluate(() => document.querySelector("button.menubar-item").focus());
+          await page.keyboard.press(key === " " ? "Space" : key);
+          await page.locator(".menubar-popup").first().waitFor({ state: "visible" });
+          assert.ok(await page.evaluate(() => document.activeElement?.classList.contains("menubar-entry")), `${JSON.stringify(key)}로 연 메뉴의 첫 항목에 초점이 있다`);
+          await page.keyboard.press("Escape");
+          assert.equal(await page.locator(".menubar-popup").count(), 0);
+        }
+        await page.evaluate(() => document.querySelector("button.menubar-item").focus());
+        await page.keyboard.press("Enter");
+        const hasSub = await page.evaluate(() => {
+          const entry = document.querySelector('.menubar-popup [aria-haspopup="menu"]');
+          entry?.focus();
+          return !!entry;
+        });
+        if (hasSub) {
+          await page.keyboard.press("ArrowRight");
+          assert.equal(await page.locator(".menubar-popup.is-sub").count(), 1, "→로 하위 메뉴를 연다");
+          await page.keyboard.press("ArrowLeft");
+          assert.equal(await page.locator(".menubar-popup.is-sub").count(), 0, "←로 하위 메뉴를 닫는다");
+          assert.ok(await page.evaluate(() => document.activeElement?.getAttribute("aria-haspopup") === "menu"), "닫으면 항목으로 초점이 돌아온다");
+        }
+        await page.keyboard.press("Escape");
+      }
       if (!mainApp) {
         await page.evaluate(() => {
           const host = window.wsheetHost || window.kodocsHost || window.wenoteHost;

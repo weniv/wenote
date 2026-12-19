@@ -307,7 +307,7 @@ const createGitHubClient = ({ token, owner, repo, fetch }) => {
 
 const writeAtomically = async (abs, buffer) => {
   await fs.promises.mkdir(path.dirname(abs), { recursive: true });
-  const temp = path.join(path.dirname(abs), `.${path.basename(abs)}.wenote-${process.pid}-${crypto.randomUUID()}.tmp`);
+  const temp = path.join(path.dirname(abs), `.wenote-${process.pid}-${crypto.randomUUID()}.tmp`);
   try {
     await fs.promises.writeFile(temp, buffer);
     await fs.promises.rename(temp, abs);

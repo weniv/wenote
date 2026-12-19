@@ -53,6 +53,7 @@ const NODE_SHIMS = {
   "node:fs": "web/src/node/fs.js",
   "node:path": "web/src/node/path.js",
   "node:crypto": "web/src/node/crypto.js",
+  "node:child_process": "web/src/node/child_process.js",
   "node:os": "web/src/node/os.js",
   "node:url": "web/src/node/url.js",
   electron: "web/src/node/electron.js",

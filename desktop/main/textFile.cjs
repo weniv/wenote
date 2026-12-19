@@ -5,6 +5,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
+const { execFile } = require("node:child_process");
 
 const BOM = "﻿";
 // 이보다 큰 파일은 편집기로 열지 않는다
@@ -209,23 +210,82 @@ const writeDurably = async (filePath, data, mode) => {
   }
 };
 
+// rclone(WinFsp)으로 붙인 드라이브(위니브 드라이브 W: 등)는 있는 파일 위로의 rename을 Windows에는 성공이라 알리고
+// 속으로는 캐시에서 실패한다. 그러면 몇 초 뒤 옛 내용이 서버에 올라가 저장이 되돌아간다(2026-11-23 W:에서 겪음).
+// 그래서 NTFS·ReFS 로컬 디스크가 아닌 곳에서는 원본을 옆 이름으로 비킨 뒤 빈 자리로 rename한다(빈 자리로의 rename은 제대로 된다).
+// 새 내용은 이미 임시 파일에 다 써 두었으므로, 두 번째 rename이 실패하면 비킨 원본을 되돌려 놓는다.
+// 시험에서는 WENOTE_REPLACE_MODE=swap|rename으로 고정한다.
+const LOCAL_ATOMIC_FORMATS = new Set(["NTFS", "REFS"]);
+const replaceModes = new Map();
+const replaceModeOf = (target) => {
+  const forced = process.env.WENOTE_REPLACE_MODE;
+  if (forced === "swap" || forced === "rename") return Promise.resolve(forced);
+  if (process.platform !== "win32") return Promise.resolve("rename");
+  const root = path.parse(path.resolve(target)).root;
+  // UNC 경로(\\서버\공유\)는 드라이브 정보를 묻지 않고 안전한 쪽을 쓴다
+  if (!/^[a-z]:\\$/i.test(root)) return Promise.resolve("swap");
+  const key = root.toUpperCase();
+  if (!replaceModes.has(key)) {
+    replaceModes.set(
+      key,
+      new Promise((resolve) => {
+        const script = `$d=[IO.DriveInfo]::new('${key}'); [string]$d.DriveType + '|' + $d.DriveFormat`;
+        execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { timeout: 5000, windowsHide: true }, (error, stdout) => {
+          const [type, format] = String(stdout || "").trim().split("|");
+          // 판별하지 못한 결과(오류·시간 초과)는 안전한 swap으로 쓰되 기억하지 않는다 (다음 저장 때 다시 묻는다)
+          if (error || !type) replaceModes.delete(key);
+          resolve(!error && type === "Fixed" && LOCAL_ATOMIC_FORMATS.has(String(format).toUpperCase()) ? "rename" : "swap");
+        });
+      }),
+    );
+  }
+  return replaceModes.get(key);
+};
+
+const swapReplacing = async (from, to) => {
+  // 원본을 비켜 놓고 새 파일을 옮기는 방식은 읽기 전용 속성을 거치지 않으므로, 먼저 쓸 수 있는지 본다
+  const stat = await fs.promises.stat(to).catch(() => null);
+  if (stat && !(stat.mode & 0o200)) throw Object.assign(new Error(`EPERM: read-only file, '${path.basename(to)}'`), { code: "EPERM" });
+  const aside = path.join(path.dirname(to), `.wenote-${randomUUID()}.old`);
+  let moved = false;
+  try {
+    await fs.promises.rename(to, aside);
+    moved = true;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  try {
+    await fs.promises.rename(from, to);
+  } catch (error) {
+    if (moved) await fs.promises.rename(aside, to).catch(() => {});
+    throw error;
+  }
+  if (moved) await fs.promises.rm(aside, { force: true }).catch(() => {});
+};
+
+const replaceFile = async (from, to) => ((await replaceModeOf(to)) === "swap" ? swapReplacing(from, to) : fs.promises.rename(from, to));
+
+// 임시 파일을 만들거나 바꿔 넣지 못할 때 원본에 바로 쓰는 오류 (동기화 폴더·권한·이름이 너무 긴 경우)
+const DIRECT_WRITE_CODES = new Set(["EPERM", "EACCES", "EBUSY", "ENAMETOOLONG", "ENOENT"]);
+
 /**
  * 임시 파일에 다 쓴 뒤 바꿔 넣는다. 쓰는 도중 꺼져도 원래 파일이 반쯤 지워지지 않는다.
  * 바로가기(심볼릭 링크)는 가리키는 파일에 쓰고, 원래 파일의 권한을 지킨다.
+ * 임시 파일 이름은 원본 이름과 무관하게 짧게 둔다(이름이 190자쯤 되는 파일도 저장된다).
  */
 const writeTextFile = async (filePath, content, format) => {
   const data = encodeBytes(content, format);
   const target = await fs.promises.realpath(filePath).catch(() => filePath);
   const mode = await fs.promises.stat(target).then((stat) => stat.mode & 0o777, () => undefined);
-  const temp = path.join(path.dirname(target), `.${path.basename(target)}.wenote-${process.pid}-${randomUUID()}.tmp`);
+  const temp = path.join(path.dirname(target), `.wenote-${randomUUID()}.tmp`);
   try {
     await writeDurably(temp, data, mode);
     if (mode !== undefined) await fs.promises.chmod(temp, mode).catch(() => {});
-    await fs.promises.rename(temp, target);
+    await replaceFile(temp, target);
   } catch (error) {
     await fs.promises.rm(temp, { force: true }).catch(() => {});
     // 클라우드 동기화 폴더처럼 바꿔 넣기를 막는 곳에서는 바로 쓴다
-    if (error.code !== "EPERM" && error.code !== "EACCES" && error.code !== "EBUSY") throw error;
+    if (!DIRECT_WRITE_CODES.has(error.code)) throw error;
     await fs.promises.writeFile(target, data);
   }
   const stat = await fs.promises.stat(target);
@@ -248,6 +308,7 @@ module.exports = {
   kindExtension,
   newDocumentContent,
   readTextFile,
+  replaceModeOf,
   untitledIdFor,
   untitledKind,
   writeTextFile,

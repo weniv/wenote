@@ -271,6 +271,22 @@ const LoneTilde = Extension.create({
   },
 });
 
+// <strong>·<em>·<del> 태그도 굵게·기울임·취소선으로 읽는다. 문장부호로 시작하거나 끝나는 서식을 글자에 바로 붙여 쓰면
+// (예: 가나**(추정)**) 마크다운 기호(**)가 서식으로 읽히지 않아서, 그런 서식만 이 태그로 쓴다 (tagUnflankedEmphasis).
+const HtmlEmphasis = Extension.create({
+  name: "htmlEmphasis",
+  markdownTokenizer: {
+    name: "htmlEmphasis",
+    level: "inline",
+    start: (src) => src.search(/<(?:strong|em|del)>/),
+    tokenize: (src, _tokens, helper) => {
+      const match = /^<(strong|em|del)>((?:(?!<\1>)[\s\S])*?)<\/\1>/.exec(src);
+      if (!match || !match[2]) return undefined;
+      return { type: match[1], raw: match[0], text: match[2], tokens: helper.inlineTokens(match[2]) };
+    },
+  },
+});
+
 // 문단 맨 앞에서 ``` 세 번째 백틱을 치는 즉시 코드 블록으로 바꾼다 (언어는 블록 위 버튼으로 고른다).
 // 빈 코드 블록에서 Backspace를 누르면 다시 문단이 된다. ~~~ 규칙은 기본 확장 것을 그대로 쓴다.
 export const CODE_FENCE_INPUT = /^```$/;
@@ -695,6 +711,7 @@ const baseExtensions = ({ book = false, directives = false, undoRedo = true } = 
   MixedTaskItem.configure({ nested: true, a11y: { checkboxLabel: taskCheckboxLabel } }),
   BookCode,
   book || directives ? LoneTilde : RangeTilde,
+  HtmlEmphasis,
   BookCodeBlock,
   // 표는 칸 너비(숨은 메모)를 들고 다니는 WidthTable로 바꿔 끼운다 (tableWidths.js)
   TableKit.configure({ table: false }),
@@ -926,6 +943,36 @@ class EditorMarkdownManager extends MarkdownManager {
     this.details = details;
   }
 
+  // 앞뒤 글자 사이에 ** 로 감싼 글이 이 변환기에서 서식으로 읽히는지 (tagUnflankedEmphasis의 확인)
+  readsEmphasis(type, prev, text, next) {
+    const key = `${type}\u0000${prev}\u0000${text}\u0000${next}`;
+    const cache = (this.emphasisReads ||= new Map());
+    if (!cache.has(key)) {
+      const delimiter = { bold: "**", italic: "*", strike: "~~" }[type];
+      let found = false;
+      try {
+        const doc = super.parse(`${prev}${delimiter}${text}${delimiter}${next}`);
+        found = JSON.stringify(doc).includes(`"type":"${type}"`);
+      } catch {
+        found = false;
+      }
+      if (cache.size > 500) cache.clear();
+      cache.set(key, found);
+    }
+    return cache.get(key);
+  }
+
+  // tagUnflankedEmphasis가 표시한 서식(attrs.html)은 마크다운 기호 대신 HTML 태그로 쓴다
+  getMarkOpening(markType, mark, openingMode, markText) {
+    const tag = mark?.attrs?.html && EMPHASIS_TAGS[markType];
+    return tag ? `<${tag}>` : super.getMarkOpening(markType, mark, openingMode, markText);
+  }
+
+  getMarkClosing(markType, mark, openingMode, markText) {
+    const tag = mark?.attrs?.html && EMPHASIS_TAGS[markType];
+    return tag ? `</${tag}>` : super.getMarkClosing(markType, mark, openingMode, markText);
+  }
+
   parse(markdown) {
     const doc = this.editorSchema.nodeFromJSON(normalizeParsedDoc(super.parse(trimBareMarkers(markdown)), this.editorSchema));
     doc.check();
@@ -936,6 +983,27 @@ class EditorMarkdownManager extends MarkdownManager {
   // 막으면 \까지 주소에 들어가 공개 화면의 링크가 깨지고(…/1a\_b/edit) 다시 열면 그 문단이 원문 블록이 되었다.
   // 주소 끝의 문장부호(. , : ! ? * _ ~)는 GFM도 주소에 넣지 않으므로 전처럼 막는다. 링크·코드 글자는 전처럼.
   encodeTextForMarkdown(text, node, parentNode) {
+    const encoded = this.encodeTextWithUrls(text, node, parentNode);
+    // 코드 글자는 변환기가 그대로 두므로(글자 &gt;도 그대로) 건드리지 않는다
+    const inCode = (parentNode?.type != null && this.codeTypes.has(parentNode.type)) || (node?.marks || []).some((mark) => this.codeTypes.has(typeof mark === "string" ? mark : mark.type));
+    return inCode ? encoded : this.plainGreaterThan(encoded, node);
+  }
+
+  // 글 속 > 는 줄 머리(인용)가 아니면 &gt;로 쓰지 않는다. Tiptap은 늘 &gt;로 써서, 고친 블록의 고치지 않은 줄(a > b)까지 글자가 바뀌었다.
+  // 줄 머리의 >는 인용 기호로 읽히므로 그대로 이스케이프하고, < 는 HTML 태그로 읽힐 수 있어 계속 &lt;로 쓴다.
+  plainGreaterThan(encoded, node) {
+    // CommonMark는 줄 머리에서 공백 0~3칸(탭 포함) 뒤의 >도 인용으로 읽으므로, 줄 머리에서 공백·탭만 지난 자리도 이스케이프한다
+    // (&gt; 하나마다 앞 글 전체를 훑지 않도록, 마지막 줄바꿈 뒤만 본다)
+    // 노드 앞에 다른 글 노드(굵게·코드·링크 등)가 있으면, 줄바꿈 없이 공백만 지난 자리는 줄 머리가 아니다
+    return encoded.replace(/&gt;/g, (match, at) => {
+      const lineStart = encoded.lastIndexOf("\n", at - 1) + 1;
+      if (lineStart === 0 && node?.midLine) return ">";
+      const head = encoded.slice(lineStart, at);
+      return /^[ \t]*$/.test(head) ? match : ">";
+    });
+  }
+
+  encodeTextWithUrls(text, node, parentNode) {
     const encoded = super.encodeTextForMarkdown(text, node, parentNode);
     if (encoded === text || !BARE_URL_HINT.test(text) || node?.marks?.some((mark) => (mark?.type ?? mark) === "link")) return encoded;
     let out = "";
@@ -952,6 +1020,10 @@ class EditorMarkdownManager extends MarkdownManager {
   // "`Bearer` "가 되어 뜻이 바뀌었다(굵게·기울임은 빈칸으로 끝날 수 없으니 빼는 것이 맞다). 코드 글자의 앞뒤 빈칸만
   // 잠시 다른 글자로 바꿔 두고 쓴 뒤 되돌린다. 문서에 그 글자가 이미 있으면(거의 없다) 바꾸지 않는다.
   serialize(content) {
+    return separateEmptyNestedItems(this.serializeBlocks(content));
+  }
+
+  serializeBlocks(content) {
     const json = typeof content?.toJSON === "function" ? content.toJSON() : content;
     let changed = false;
     const hold = (node) => {
@@ -963,7 +1035,7 @@ class EditorMarkdownManager extends MarkdownManager {
     };
     // 바로 이어진 같은 종류 목록은 기호를 바꿔 쓴다 (listRuns.js).
     // 위룸: 문서 끝의 빈 문단(편집기가 늘 붙이는 것)은 쓰지 않는다. 문서 안 빈 문단은 &nbsp;로 쓰므로(SafeParagraph) 끝에 남으면 글이 된다.
-    const separated = separateListRuns(this.site ? withoutTrailingEmptyParagraphs(json) : json);
+    const separated = markMidLine(tagUnflankedEmphasis(splitCodeRuns(separateListRuns(this.site ? withoutTrailingEmptyParagraphs(json) : json)), (type, prev, text, next) => this.readsEmphasis(type, prev, text, next)));
     const serialized = JSON.stringify(separated ?? null);
     if (!serialized || [...HELD_SPACES.values()].some((char) => serialized.includes(char))) return super.serialize(separated);
     const held = hold(separated);
@@ -976,9 +1048,159 @@ class EditorMarkdownManager extends MarkdownManager {
   }
 }
 
+// 줄 한가운데서 시작하는 글 노드(앞 형제가 있고 hardBreak가 아닌 것)에 표시를 단다. plainGreaterThan이 줄 머리 판정에 쓴다.
+const markMidLine = (json) => {
+  if (!Array.isArray(json?.content)) return json;
+  return {
+    ...json,
+    content: json.content.map((child, index, all) => {
+      const next = markMidLine(child);
+      return child?.type === "text" && index > 0 && all[index - 1]?.type !== "hardBreak" ? { ...next, midLine: true } : next;
+    }),
+  };
+};
+
+// 비운 중첩 목록 항목("- a\n  - ")은 앞 문단에 붙으면 빈 항목이 문단을 제목으로 만드는 밑줄(setext)로 읽힌다.
+// 그런 빈 항목 앞에는 빈 줄을 둔다. 코드 울타리 안은 건드리지 않는다.
+const EMPTY_ITEM_LINE = /^( *)(?:[-*+]|\d{1,9}[.)])[ \t]*$/;
+const ITEM_LINE = /^( *)(?:[-*+]|\d{1,9}[.)])[ \t]/;
+const separateEmptyNestedItems = (markdown) => {
+  if (typeof markdown !== "string" || !/^ *(?:[-*+]|\d{1,9}[.)])[ \t]*$/m.test(markdown)) return markdown;
+  const lines = markdown.split("\n");
+  const out = [];
+  let fence = null;
+  for (const line of lines) {
+    // 목록 안 울타리는 4칸 이상 들여쓸 수 있다. 닫는 울타리는 여는 것과 같은 문자이고 길이가 같거나 길어야 한다
+    const mark = /^ *(`{3,}|~{3,})/.exec(line);
+    if (mark) {
+      if (!fence) fence = { char: mark[1][0], size: mark[1].length };
+      else if (mark[1][0] === fence.char && mark[1].length >= fence.size && /^ *(`{3,}|~{3,}) *$/.test(line)) fence = null;
+    }
+    const empty = !fence && !mark && EMPTY_ITEM_LINE.exec(line);
+    const prev = out[out.length - 1];
+    if (empty && prev !== undefined && prev.trim() !== "") {
+      const indent = empty[1].length;
+      const prevItem = ITEM_LINE.exec(prev);
+      const prevIndent = prev.length - prev.trimStart().length;
+      if (prevItem ? indent > prevItem[1].length : prevIndent <= indent) out.push("");
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+};
+
 // 맨 주소 (GFM 주소 자동 링크와 같은 시작. 끝의 문장부호는 뺀다). 주소 안에 \가 있으면(드물다) 손대지 않는다.
 const BARE_URL_HINT = /https?:\/\/|www\./i;
 const BARE_URL = /(?:https?:\/\/|www\.)[^\s<>\\`]*[^\s<>\\`?!.,:*_~'")\]]/gi;
+
+// 이웃한 글 노드가 둘 다 인라인 코드인데 다른 서식(링크·굵게 등)이 다르면 코드를 한 조각으로 잇지 않고 끊는다.
+// Tiptap 변환기는 코드를 이웃 노드까지 열어 둔 채 안쪽 서식만 닫아서, [`a`](주소) 뒤에 코드 글자가 붙으면
+// "`[a](주소)X`"처럼 링크가 코드 안의 글자가 되었다. 뒤 노드의 코드에 표시 속성을 달면 변환기가 다른 서식으로 보고 닫고 다시 연다.
+// (표시 속성은 마크다운 글에 쓰이지 않는다)
+const otherMarksKey = (node) =>
+  JSON.stringify(
+    (node.marks || [])
+      .filter((mark) => mark.type !== "code")
+      .map((mark) => [mark.type, mark.attrs || null])
+      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
+  );
+const hasCodeMark = (node) => node?.type === "text" && node.marks?.some((mark) => mark.type === "code");
+const splitCodeRuns = (json) => {
+  if (!Array.isArray(json?.content)) return json;
+  let changed = false;
+  let splits = 0;
+  const content = json.content.map((child, index, all) => {
+    const next = splitCodeRuns(child);
+    if (next !== child) changed = true;
+    const prev = all[index - 1];
+    if (!hasCodeMark(child) || !hasCodeMark(prev) || otherMarksKey(child) === otherMarksKey(prev)) return next;
+    changed = true;
+    splits += 1;
+    return { ...next, marks: next.marks.map((mark) => (mark.type === "code" ? { ...mark, attrs: { ...mark.attrs, split: splits } } : mark)) };
+  });
+  return changed ? { ...json, content } : json;
+};
+
+// 굵게·기울임·취소선의 여는 기호 바로 뒤가 문장부호이고 그 앞이 글자·숫자면(가나**(추정)**), CommonMark는 그 기호를 서식 시작으로 읽지 않는다
+// (닫는 쪽도 마찬가지: **(추정)**다음). 그런 서식은 마크다운 기호 대신 <strong>·<em>·<del> 태그로 쓴다.
+// 서식 표시 attrs.html을 JSON에만 달아 두면 getMarkOpening/Closing(아래 EditorMarkdownManager)이 태그를 쓴다.
+const EMPHASIS_TAGS = { bold: "strong", italic: "em", strike: "del" };
+const WHITESPACE = /\s/u;
+const PUNCTUATION = /[\p{P}\p{S}]/u;
+const markKey = (mark) => `${mark.type}${JSON.stringify(mark.attrs || null)}`;
+const markKeys = (node) => new Set((node?.marks || []).map(markKey));
+const isWhitespaceOrPunctuation = (char) => WHITESPACE.test(char) || PUNCTUATION.test(char);
+// 서식 하나가 이웃 글자 때문에 마크다운 기호로는 읽히지 않는지 본다. 판단이 어려우면(다른 서식이 같은 자리에서 열고 닫으면) 건드리지 않는다.
+const emphasisUnreadable = (nodes, from, to, key, type, reads) => {
+  const first = nodes[from];
+  const last = nodes[to - 1];
+  if (first?.type !== "text" || last?.type !== "text" || nodes.slice(from, to).some((node) => node.type !== "text")) return false;
+  const text = nodes.slice(from, to).map((node) => node.text || "").join("");
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  const others = (node) => [...markKeys(node)].filter((item) => item !== key);
+  // 인라인 코드는 늘 가장 안쪽이라 서식 기호 바로 옆에 백틱이 온다. 다른 서식이 같은 자리에서 열면 판단하지 않는다.
+  const sameAs = (node, other) => {
+    const keys = markKeys(other);
+    return others(node).every((item) => keys.has(item) || item.startsWith("code"));
+  };
+  const hasNewCode = (node, other) => others(node).some((item) => item.startsWith("code") && !markKeys(other).has(item));
+  const before = nodes[from - 1];
+  const after = nodes[to];
+  let suspect = null;
+  // 변환기에 읽혀 볼 글: 인라인 코드가 서식 기호 바로 옆에 오면 백틱을 붙여 본다
+  let oracleText = trimmed;
+  if (!WHITESPACE.test(text[0]) && sameAs(first, before || { marks: [] })) {
+    const code = hasNewCode(first, before || { marks: [] });
+    if (code) oracleText = `\`${oracleText}`;
+    const open = code ? "`" : [...trimmed][0];
+    let prev = " ";
+    if (before) prev = before.type === "text" ? [...(before.text || " ")].at(-1) : before.type === "hardBreak" ? " " : "(";
+    if (PUNCTUATION.test(open) && !isWhitespaceOrPunctuation(prev)) suspect = { ...suspect, prev };
+  }
+  if (!WHITESPACE.test(text.at(-1)) && [...markKeys(last)].every((item) => item === key || item.startsWith("code") || markKeys(after).has(item))) {
+    const code = hasNewCode(last, after || { marks: [] });
+    if (code) oracleText = `${oracleText}\``;
+    const close = code ? "`" : [...trimmed].at(-1);
+    let next = " ";
+    if (after) next = after.type === "text" ? [...(after.text || " ")][0] : after.type === "hardBreak" ? " " : ")";
+    if (PUNCTUATION.test(close) && !isWhitespaceOrPunctuation(next)) suspect = { ...suspect, next };
+  }
+  // CommonMark 규칙으로는 의심스러워도 실제 변환기(marked)가 한글 이웃 등을 서식으로 읽는 곳이 있다(**(긴급)**회의).
+  // 의심스러울 때만 그 자리를 변환기로 읽어 보고, 서식으로 읽히지 않을 때만 태그로 쓴다.
+  return suspect !== null && !reads(type, suspect.prev ?? " ", oracleText, suspect.next ?? " ");
+};
+const tagUnflankedEmphasis = (json, reads) => {
+  if (!Array.isArray(json?.content)) return json;
+  let changed = false;
+  let content = json.content.map((child) => {
+    const next = tagUnflankedEmphasis(child, reads);
+    if (next !== child) changed = true;
+    return next;
+  });
+  if (content.some((node) => node?.marks?.some((mark) => EMPHASIS_TAGS[mark.type]))) {
+    const tagged = new Set();
+    for (let i = 0; i < content.length; i += 1) {
+      for (const mark of content[i].marks || []) {
+        if (!EMPHASIS_TAGS[mark.type]) continue;
+        const key = markKey(mark);
+        // 이어 붙은 같은 서식(같은 속성)의 마지막 칸을 찾는다. 이 서식의 처음 칸에서만 본다.
+        if (i > 0 && markKeys(content[i - 1]).has(key)) continue;
+        let end = i + 1;
+        while (end < content.length && markKeys(content[end]).has(key)) end += 1;
+        if (emphasisUnreadable(content, i, end, key, mark.type, reads)) for (let at = i; at < end; at += 1) tagged.add(`${at}:${mark.type}`);
+      }
+    }
+    if (tagged.size) {
+      changed = true;
+      content = content.map((node, at) => ({
+        ...node,
+        marks: (node.marks || []).map((mark) => (tagged.has(`${at}:${mark.type}`) ? { ...mark, attrs: { ...mark.attrs, html: true } } : mark)),
+      }));
+    }
+  }
+  return changed ? { ...json, content } : json;
+};
 
 const withoutTrailingEmptyParagraphs = (json) => {
   const content = json?.type === "doc" && Array.isArray(json.content) ? json.content : null;

@@ -92,6 +92,10 @@ const walkDocuments = async (root, visit, shouldStop = () => false) => {
   return true;
 };
 
+// 잘못된 문자 참조(&#99999999;, 서로게이트 &#xD800;)는 풀지 않고 원문 그대로 둔다 (String.fromCodePoint가 예외를 내서 찾기 전체가 실패했다)
+const codePointText = (code, original) =>
+  Number.isInteger(code) && code >= 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : original;
+
 const ENTITIES = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
 /** HTML 문서의 보이는 글자 (스크립트·스타일과 태그를 빼고 흔한 문자 참조를 푼다). 줄은 그대로 둔다. */
 const htmlText = (html) =>
@@ -100,8 +104,8 @@ const htmlText = (html) =>
     .replace(/<!--[^]*?-->/g, (comment) => comment.replace(/[^\n]/g, ""))
     .replace(/<[^>]*>/g, (tag) => tag.replace(/[^\n]+/g, " "))
     .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (entity, name) => {
-      if (/^#x/i.test(name)) return String.fromCodePoint(parseInt(name.slice(2), 16));
-      if (/^#\d/.test(name) && name !== "#39") return String.fromCodePoint(Number(name.slice(1)));
+      if (/^#x/i.test(name)) return codePointText(parseInt(name.slice(2), 16), entity);
+      if (/^#\d/.test(name) && name !== "#39") return codePointText(Number(name.slice(1)), entity);
       return ENTITIES[name.toLowerCase()] ?? entity;
     });
 
@@ -145,7 +149,14 @@ const searchFolder = async (dir, query, readText, { shouldStop } = {}) => {
     const html = documentKind(filePath) === "html";
     const lines = [];
     let count = 0;
-    (html ? htmlText(content) : content).split("\n").forEach((raw, index) => {
+    let text;
+    try {
+      text = html ? htmlText(content) : content;
+    } catch {
+      // 한 문서가 이상해도 찾기 전체를 막지 않는다
+      return true;
+    }
+    text.split("\n").forEach((raw, index) => {
       const line = html ? raw.replace(/\s+/g, " ") : raw;
       const lower = line.toLowerCase();
       let at = lower.indexOf(needle);

@@ -43,19 +43,103 @@ const DEFAULTS = {
   guideVersion: "",
 };
 
+// 키마다 받을 값의 모양. 파일이 손으로 고쳐졌거나 다른 판이 쓴 것이라 모양이 틀리면 그 키만 기본값으로 돌린다.
+// string[]은 글자만 남기고, object는 배열이 아닌 객체, 뒤에 ?가 붙으면 null도 받는다.
+const KINDS = {
+  recentFiles: "string[]",
+  windowBounds: "object?",
+  bookMode: "boolean",
+  pageView: "boolean",
+  memoMode: "boolean",
+  zoomLevel: "number?",
+  autoSave: "boolean",
+  pageSetup: "object?",
+  documentPages: "object",
+  docStyle: "object?",
+  documentStyles: "object",
+  openFiles: "string[]",
+  aiFolders: "string[]",
+  userName: "string",
+  sidebarOpen: "boolean",
+  sidebarWidth: "number",
+  workspace: "string?",
+  recentWorkspaces: "string[]",
+  guideShown: "boolean",
+  guideVersion: "string",
+};
+const isPlainObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
+const fresh = (value) => (Array.isArray(value) ? [] : isPlainObject(value) ? { ...value } : value);
+const sanitize = (raw) => {
+  const data = { ...raw };
+  for (const [key, kind] of Object.entries(KINDS)) {
+    const value = data[key];
+    const nullable = kind.endsWith("?");
+    const base = nullable ? kind.slice(0, -1) : kind;
+    if (value === null && nullable) continue;
+    if (base === "string[]") {
+      if (Array.isArray(value)) data[key] = value.filter((item) => typeof item === "string");
+      else data[key] = fresh(DEFAULTS[key]);
+    } else if (base === "object") {
+      if (!isPlainObject(value)) data[key] = fresh(DEFAULTS[key]);
+    } else if (typeof value !== base || (base === "number" && !Number.isFinite(value))) data[key] = fresh(DEFAULTS[key]);
+  }
+  return data;
+};
+
+/** 설정 파일을 읽는다. 없거나 깨졌으면 null */
+const readSettingsFile = (file) => {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    return isPlainObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
 const createSettings = (dir) => {
   const file = path.join(dir, "settings.json");
+  const backup = `${file}.bak`;
   let data = { ...DEFAULTS };
-  try {
-    data = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(file, "utf8")) };
-  } catch {
-    // 처음 실행했거나 파일이 깨졌으면 기본값으로 시작한다
+  const loaded = readSettingsFile(file);
+  if (loaded) data = { ...DEFAULTS, ...sanitize(loaded) };
+  else {
+    // 쓰다 꺼져 파일이 깨졌으면 깨진 것은 .bad로 비켜 두고(다음 저장이 덮어쓰지 않게) 직전 백업에서 되살린다
+    if (fs.existsSync(file)) {
+      try {
+        fs.renameSync(file, `${file}.bad`);
+      } catch {
+        // 비키지 못해도 아래에서 백업이나 기본값으로 시작한다
+      }
+    }
+    const saved = readSettingsFile(backup);
+    if (saved) data = { ...DEFAULTS, ...sanitize(saved) };
   }
 
+  // 임시 파일에 다 쓰고 바꿔 넣는다 (쓰는 도중 꺼져도 settings.json이 반쯤 쓰이지 않는다). 바꾸기 앞서 지금 파일을 .bak로 남긴다.
   const persist = () => {
     try {
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(file, JSON.stringify(data, null, 2));
+      // 웹판의 파일 대용(localStorage)에는 임시 파일·fsync가 없다: 한 번에 쓰는 것이 곧 원자적이다
+      if (typeof fs.openSync !== "function" || typeof fs.renameSync !== "function") {
+        fs.writeFileSync(file, JSON.stringify(data, null, 2));
+        return;
+      }
+      const temp = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`;
+      const handle = fs.openSync(temp, "w");
+      try {
+        fs.writeFileSync(handle, JSON.stringify(data, null, 2));
+        fs.fsyncSync(handle);
+      } finally {
+        fs.closeSync(handle);
+      }
+      if (readSettingsFile(file)) fs.copyFileSync(file, backup);
+      try {
+        fs.renameSync(temp, file);
+      } catch {
+        // 바꿔 넣지 못하면(다른 인스턴스와 겹침 등) 예전처럼 바로 쓴다
+        fs.writeFileSync(file, JSON.stringify(data, null, 2));
+        try { fs.unlinkSync(temp); } catch { /* 이미 없음 */ }
+      }
     } catch (error) {
       console.error("[wenote] 설정을 저장하지 못했어요.", error);
     }

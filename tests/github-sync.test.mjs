@@ -399,3 +399,11 @@ test("client: 토큰 오류·연결 실패를 알아듣는 말로 바꾸고, 빈
   assert.equal(calls[0].url, "https://api.github.com/repos/weniv/notes");
   assert.equal(calls[0].init.headers.Authorization, "Bearer t");
 });
+
+test("R7: 이름이 아주 긴 파일(200자)도 받을 수 있다 (임시 파일 이름이 원본 이름에 길어지지 않는다)", async () => {
+  const name = `${"a".repeat(200)}.md`;
+  const github = fakeGitHub({ [name]: "긴 이름", "b.md": "B" });
+  const folder = makeFolder({});
+  await linked(folder, github).download();
+  assert.deepEqual(readFolder(folder), { [name]: "긴 이름", "b.md": "B" });
+});

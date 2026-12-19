@@ -68,6 +68,7 @@ const TOOLS = [
       properties: {
         path: pathProperty("문서 경로. 절대 경로 또는 첫 번째 노트 폴더 기준 상대 경로"),
         from_line: { type: "integer", minimum: 1, description: "이 줄부터 읽는다 (선택, 1부터). 긴 문서를 이어 읽을 때 쓴다." },
+        from_char: { type: "integer", minimum: 0, description: "from_line 줄 안에서 이 글자 위치부터 읽는다 (선택, 0부터). 한 줄이 아주 길어 앞부분만 받았을 때, 안내된 값으로 이어 읽는다." },
       },
       required: ["path"],
     },

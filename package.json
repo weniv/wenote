@@ -1,7 +1,7 @@
 {
   "name": "wenote",
   "private": true,
-  "version": "0.11.2",
+  "version": "0.11.3",
   "description": "인터넷 없이 쓰는 마크다운 편집기 — 보이는 대로 편집하고 마크다운 원문을 그대로 지킵니다",
   "author": "WENIV",
   "license": "MIT",

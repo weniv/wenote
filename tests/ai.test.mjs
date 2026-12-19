@@ -137,7 +137,25 @@ test("Claude 연결: 긴 문서는 Claude Code 한도(2만 4천 자) 안에서 �
   fs.writeFileSync(path.join(notesDir, "한 줄.md"), "가".repeat(30000));
   const long = await notes.tools.read_note({ path: "한 줄.md" });
   assert.ok(long.length < 24200);
-  assert.match(long, /^\(1~1줄 \/ 전체 1줄\.\)[\s\S]*30,000자라 앞부분만\)$/);
+  assert.match(long, /^\(1~1줄 \/ 전체 1줄\. 이 줄의 나머지는 from_line: 1, from_char: 24000로 이어 읽으세요\.\)[\s\S]*30,000자 중 1~24,000번째 글자만\)$/);
+  // from_char로 이어 읽으면 남은 6,000자가 나온다
+  const rest = await notes.tools.read_note({ path: "한 줄.md", from_line: 1, from_char: 24000 });
+  assert.ok(rest.includes("가".repeat(6000)) && !rest.includes("이어 읽으"), rest.slice(0, 80));
+  // 긴 줄 뒤에 다른 줄이 있어도 긴 줄을 건너뛰지 않고 모두 읽을 수 있다 (F9)
+  fs.writeFileSync(path.join(notesDir, "긴 줄 뒤.md"), `${"나".repeat(60000)}\nend\n`);
+  let text = "";
+  let args = { path: "긴 줄 뒤.md" };
+  for (let step = 0; step < 10; step += 1) {
+    const page = await notes.tools.read_note(args);
+    text += page.replace(/^\([^)]*\)\n\n/, "").replace(/… \(이 줄은[^)]*\)$/, "");
+    const next = page.match(/from_line: (\d+), from_char: (\d+)/) || page.match(/이어 읽으려면 from_line: (\d+)/);
+    if (!next) break;
+    args = { path: "긴 줄 뒤.md", from_line: Number(next[1]), from_char: Number(next[2] || 0) };
+    text += next[2] ? "" : "\n";
+  }
+  assert.equal(text.split("나").length - 1, 60000);
+  assert.ok(text.includes("end"));
+  await assert.rejects(notes.tools.read_note({ path: "한 줄.md", from_line: 1, from_char: 30000 }), /from_char/);
   // 짧은 문서는 원문 그대로
   fs.writeFileSync(path.join(notesDir, "짧은.md"), "# 짧은\n");
   assert.equal(await notes.tools.read_note({ path: "짧은.md", from_line: 1 }), "# 짧은\n");
@@ -336,4 +354,39 @@ test("Claude Desktop 설정: 깨진 설정 파일은 덮어쓰지 않는다", ()
   fs.writeFileSync(file, "{ 깨진");
   assert.throws(() => claudeConfig.installServer({ command: "x", args: [], env: {} }, [file]), /JSON 형식 오류/);
   assert.equal(fs.readFileSync(file, "utf8"), "{ 깨진");
+});
+
+test("Claude 연결: 줄바꿈이 든 하위 문서 제목은 공백 하나로 합친다 (F13)", async () => {
+  const { notesDir, notes } = setup();
+  const parent = path.join(notesDir, "위.md");
+  fs.writeFileSync(parent, "# 위\n");
+  await notes.tools.create_subpage({ parent_path: parent, title: "a\nb](x)\t끝" });
+  const parentText = fs.readFileSync(parent, "utf8");
+  assert.equal(parentText.trim().split("\n").filter((line) => line.startsWith("[")).length, 1, parentText);
+  const child = fs.readdirSync(path.join(notesDir, "위"))[0];
+  assert.equal(fs.readFileSync(path.join(notesDir, "위", child), "utf8").split("\n")[0], "# a b](x) 끝");
+});
+
+test("Claude 연결: folder에 문서 파일 경로를 주면 0개라고 답하지 않고 폴더가 아니라고 알린다 (F14)", async () => {
+  const { notesDir, notes } = setup();
+  fs.writeFileSync(path.join(notesDir, "a.md"), "사과\n");
+  await assert.rejects(notes.tools.list_notes({ folder: path.join(notesDir, "a.md") }), /폴더가 아니에요/);
+  await assert.rejects(notes.tools.search_notes({ query: "사과", folder: path.join(notesDir, "a.md") }), /폴더가 아니에요/);
+  await assert.rejects(notes.tools.list_notes({ folder: path.join(notesDir, "없는폴더") }), /폴더가 없어요/);
+  assert.match(await notes.tools.list_notes({ folder: notesDir }), /a\.md/);
+});
+
+test("Claude 연결: 긴 줄을 이모지 한가운데서 자르지 않고, 이어 읽기도 쌍 가운데서 시작하지 않는다 (R5)", async () => {
+  const { notesDir, notes } = setup();
+  // 24,000번째 글자 자리에 이모지(서로게이트 쌍)가 걸리게 한다
+  fs.writeFileSync(path.join(notesDir, "이모지.md"), `${"가".repeat(23999)}😀${"나".repeat(2000)}`);
+  const first = await notes.tools.read_note({ path: "이모지.md" });
+  const body = first.replace(/^\([^)]*\)\n\n/, "").replace(/… \(이 줄은[^)]*\)$/, "");
+  assert.ok(!/[\uD800-\uDBFF]$/.test(body), "첫 조각이 높은 서로게이트로 끝남");
+  const from = Number(first.match(/from_char: (\d+)/)[1]);
+  const second = await notes.tools.read_note({ path: "이모지.md", from_line: 1, from_char: from });
+  assert.ok(second.replace(/^\([^)]*\)\n\n/, "").startsWith("😀"));
+  // 낮은 서로게이트 앞에서 읽기 시작하면 한 칸 당긴다
+  const mid = await notes.tools.read_note({ path: "이모지.md", from_line: 1, from_char: 24000 });
+  assert.ok(!/^\([^)]*\)\n\n[\uDC00-\uDFFF]/.test(mid));
 });

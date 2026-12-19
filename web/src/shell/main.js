@@ -16,6 +16,7 @@ import textFileModule from "../../../desktop/main/textFile.cjs";
 import imagesModule from "../../../desktop/main/images.cjs";
 import exporterModule from "../../../desktop/main/exporter.cjs";
 import subpagesModule from "../../../desktop/main/subpages.cjs";
+import errorTextModule from "../../../desktop/main/errorText.cjs";
 import folderTreeModule from "../../../desktop/main/folderTree.cjs";
 import renameModule from "../../../desktop/main/renameDocument.cjs";
 import fileOpsModule from "../../../desktop/main/fileOps.cjs";
@@ -44,6 +45,7 @@ const { decodeBytes, documentKind, encodeBytes, isDocumentPath, kindExtension, n
 const { copyDocumentImages, isDocumentAssetPath, isImagePath, mimeTypeOf, saveDocumentImage } = imagesModule;
 const { inlineLocalAssets, injectIntoHead } = exporterModule;
 const { createPage, createSubpage } = subpagesModule;
+const { errorReason } = errorTextModule;
 const { listFolder, searchFolder } = folderTreeModule;
 const { applyRename, createPathMap, planMove, planRename } = renameModule;
 const { createFolder, duplicateDocument, listDocumentsUnder, planDelete } = fileOpsModule;
@@ -633,6 +635,11 @@ const openLink = (url, source) => {
       openPaths([filePath], source);
       return;
     }
+    // SVG는 스크립트를 품을 수 있어서 새 탭의 최상위 문서로 열지 않는다 (그림은 문서 안에서 보여요)
+    if (/\.svgz?$/i.test(parsed.pathname)) {
+      notify("SVG 그림은 새 탭으로 열지 않아요. 문서 안에서 볼 수 있어요.", "warning");
+      return;
+    }
     window.open(parsed.href, "_blank", "noopener");
     return;
   }
@@ -912,8 +919,7 @@ const menuActions = {
 
 // ── 저장·내보내기 ─────────────────────────────────────────────────────
 
-const errorText = (error, fallback) =>
-  `${fallback} ${error?.code === "EACCES" || error?.code === "EPERM" ? "이 위치에 쓸 권한이 없어요." : error?.message || ""}`.trim();
+const errorText = (error, fallback) => `${fallback} ${errorReason(error)}`.trim();
 
 /** 파일로 내려받는다 (저장 창을 쓸 수 없는 브라우저) */
 const download = (data, fileName, type) => {
@@ -934,8 +940,10 @@ const saveDocument = async (state, { content, saveAs, auto = false }) => {
     const name = state.name || `제목 없음.${kindExtension(state.kind)}`;
     // 불러온 파일의 줄바꿈(CRLF)·BOM·인코딩(UTF-16)을 내려받는 파일에도 지킨다
     download(encodeBytes(content, state.format || DEFAULT_FORMAT), /\.[a-z]+$/i.test(name) ? name : `${name}.${kindExtension(state.kind)}`, DOWNLOAD_TYPES[state.kind] || "text/markdown");
+    // 이 브라우저는 폴더에 바로 저장할 수 없다: 내려받은 시점의 글을 저장본으로 본다 (그 뒤에 고친 글만 다시 '고친 상태'가 된다)
     state.dirty = false;
     updateTitle(state);
+    notify(`'${name}'을(를) 내려받았어요. 이 브라우저는 폴더에 바로 저장할 수 없어서, 내려받은 파일을 원하는 폴더로 옮겨 주세요.`, "info");
     return { filePath: null, copiedImages: 0 };
   }
   let target = state.filePath;
@@ -1053,7 +1061,7 @@ const printDocument = async (state, { html, fontCss, pageSetup }) => {
   try {
     await printHtml(await inlineLocalAssets(restoreExportUrls(html), baseDir), { title: stem, fontCss, page: pageSetup });
   } catch (error) {
-    return { error: `인쇄하지 못했어요. ${error.message}` };
+    return { error: `인쇄하지 못했어요. ${errorReason(error)}` };
   }
   return { success: true };
 };
@@ -1066,14 +1074,14 @@ const exportDocument = async (state, { format, html, fontCss, pageSetup }) => {
   try {
     single = await inlineLocalAssets(restoreExportUrls(html), baseDir);
   } catch (error) {
-    return { error: `내보내지 못했어요. ${error.message}` };
+    return { error: `내보내지 못했어요. ${errorReason(error)}` };
   }
   if (format === "pdf") {
     send(state, "app:toast", { message: "인쇄 창에서 대상을 'PDF로 저장'으로 고르세요. 머리글과 바닥글은 끄는 것이 좋아요.", type: "info" });
     try {
       await printHtml(single, { title: stem, fontCss, page: pageSetup });
     } catch (error) {
-      return { error: `PDF를 만들지 못했어요. ${error.message}` };
+      return { error: `PDF를 만들지 못했어요. ${errorReason(error)}` };
     }
     return null;
   }
@@ -1087,7 +1095,7 @@ const exportDocument = async (state, { format, html, fontCss, pageSetup }) => {
     handle = await window.showSaveFilePicker({ id: "wenote-export", suggestedName: suggested, types: SAVE_TYPES.html, startIn: await startHandle() });
   } catch (error) {
     if (error?.name === "AbortError") return null;
-    return { error: `내보내지 못했어요. ${error.message}` };
+    return { error: `내보내지 못했어요. ${errorReason(error)}` };
   }
   try {
     if (state.filePath && (await vfs.sameEntry(state.filePath, handle))) return { error: "지금 편집 중인 파일에는 내보낼 수 없어요. 다른 이름을 골라 주세요." };
@@ -1095,7 +1103,7 @@ const exportDocument = async (state, { format, html, fontCss, pageSetup }) => {
     await writable.write(single);
     await writable.close();
   } catch (error) {
-    return { error: `내보내지 못했어요. ${error.message}` };
+    return { error: `내보내지 못했어요. ${errorReason(error)}` };
   }
   return { filePath: handle.name };
 };
